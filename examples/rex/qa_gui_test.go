@@ -39,22 +39,32 @@ func TestMain(m *testing.M) {
 	qatest.Main(m, bin)
 }
 
+func fittedSidebarMoreRight(width, itemWidth, slots int, plus bool) int {
+	inset := itemWidth/2 - 2
+	if slots == 3 && !plus {
+		inset = itemWidth/2 - 10
+	}
+	return max(92+(slots+2)*itemWidth, width-inset)
+}
+
 func TestSidebarToolbarSlotWidths(t *testing.T) {
 	for _, tc := range []struct {
 		width, viewer, slots int
 		plus                 bool
 		min, gap, right      int
 	}{
-		{300, 36, 3, true, 200, 16, 284},
-		{300, 44, 2, false, 216, 16, 284},
+		{300, 36, 3, true, 200, 28, 272},
+		{300, 44, 2, false, 224, 32, 268},
 		{280, 36, 3, false, 200, 8, 272},
-		{280, 44, 2, false, 216, 16, 264},
-		{220, 36, 1, false, 200, 16, 204},
-		{220, 44, 1, false, 216, 4, 216},
+		{280, 44, 2, false, 224, 12, 268},
+		{260, 36, 2, false, 200, 24, 236},
+		{260, 44, 1, false, 224, 36, 224},
+		{220, 36, 1, false, 200, 20, 200},
+		{220, 44, 1, false, 224, 0, 224},
 		{216, 36, 1, false, 200, 16, 200},
-		{216, 44, 1, false, 216, 0, 216},
+		{216, 44, 1, false, 224, 0, 224},
 		{200, 36, 1, false, 200, 0, 200},
-		{200, 44, 1, false, 216, 0, 216},
+		{200, 44, 1, false, 224, 0, 224},
 	} {
 		if got := sidebarMinWidth(tc.viewer); got != tc.min {
 			t.Errorf("viewer %d: minimum %d, want %d", tc.viewer, got, tc.min)
@@ -74,6 +84,19 @@ func TestSidebarToolbarSlotWidths(t *testing.T) {
 		}
 		if right := effective - sidebarTrailingGap(tc.width, tc.viewer); right > effective+2 {
 			t.Errorf("width %d viewer %d: More right %d exceeds edge %d", tc.width, tc.viewer, right, effective)
+		}
+	}
+	for _, tc := range []struct {
+		width, slots, right int
+	}{
+		{220, 1, 224},
+		{216, 1, 224},
+		{260, 2, 268},
+		{280, 2, 268},
+		{300, 2, 280},
+	} {
+		if got := fittedSidebarMoreRight(tc.width, 44, tc.slots, false); got != tc.right {
+			t.Errorf("macOS 26 width %d slots %d: native right %d, want %d", tc.width, tc.slots, got, tc.right)
 		}
 	}
 	if got := sidebarToolbarSlots(33, 36); got != 0 {

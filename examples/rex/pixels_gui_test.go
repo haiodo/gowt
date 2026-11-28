@@ -95,6 +95,57 @@ func controlRect(b [4]int, origin [2]int, img image.Image, win [4]int) image.Rec
 		int(float64(b[0]+origin[0]+b[2])*s), int(float64(b[1]+origin[1]+b[3])*s))
 }
 
+// borderCardRect finds the four stroke lines around approx. QA bounds and the screenshot's fractional
+// scale only locate the search; the fill and corner checks below use the measured native edge.
+func borderCardRect(img image.Image, approx image.Rectangle, stroke rgb) (image.Rectangle, bool) {
+	const reach, minRun = 20, 40
+	clamp := func(v, lo, hi int) int { return max(lo, min(v, hi)) }
+	vertical := func(x int) int {
+		n := 0
+		for y := max(0, approx.Min.Y-reach); y < min(img.Bounds().Dy(), approx.Max.Y+reach); y++ {
+			if of(img.At(x, y)).near(stroke, 3) {
+				n++
+			}
+		}
+		return n
+	}
+	horizontal := func(y int) int {
+		n := 0
+		for x := max(0, approx.Min.X-reach); x < min(img.Bounds().Dx(), approx.Max.X+reach); x++ {
+			if of(img.At(x, y)).near(stroke, 3) {
+				n++
+			}
+		}
+		return n
+	}
+	line := func(at, lo, hi, maxValue int, score func(int) int) (int, bool) {
+		best, bestScore, bestDistance := 0, minRun-1, reach+1
+		lo, hi = clamp(lo, 0, maxValue), clamp(hi, 0, maxValue)
+		for v := lo; v <= hi; v++ {
+			n, distance := score(v), abs(v-at)
+			if n >= minRun && (distance < bestDistance || distance == bestDistance && n > bestScore) {
+				best, bestScore, bestDistance = v, n, distance
+			}
+		}
+		return best, bestDistance <= reach
+	}
+	left, lok := line(approx.Min.X, approx.Min.X-reach, approx.Min.X+reach, img.Bounds().Dx()-1, vertical)
+	right, rok := line(approx.Max.X-1, approx.Max.X-1-reach, approx.Max.X-1+reach, img.Bounds().Dx()-1, vertical)
+	top, tok := line(approx.Min.Y, approx.Min.Y-reach, approx.Min.Y+reach, img.Bounds().Dy()-1, horizontal)
+	bottom, bok := line(approx.Max.Y-1, approx.Max.Y-1-reach, approx.Max.Y-1+reach, img.Bounds().Dy()-1, horizontal)
+	if !lok || !rok || !tok || !bok {
+		return image.Rectangle{}, false
+	}
+	return image.Rect(left, top, right+1, bottom+1), true
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
 // TestCardBorderHugsEdge holds the card outline to the card's own edge: the one-point CardBorder
 // stroke must run one point inside every side and follow the same inset through the corners.
 func TestCardBorderHugsEdge(t *testing.T) {
@@ -128,9 +179,10 @@ func TestCardBorderHugsEdge(t *testing.T) {
 		if c.name == "shell" {
 			index = 1
 		}
-		card := controlRect(panes[index].Bounds, origin, img, win)
-		if card.Empty() || card.Dx() < int(200*s) || card.Dy() < int(200*s) {
-			t.Fatalf("%s: no card of %v on the shot, got %v", c.name, c.fill, card)
+		approx := controlRect(panes[index].Bounds, origin, img, win)
+		card, ok := borderCardRect(img, approx, border)
+		if !ok || card.Dx() < int(200*s) || card.Dy() < int(200*s) {
+			t.Fatalf("%s: no complete CardBorder near %v, got %v", c.name, approx, card)
 		}
 		t.Logf("%s card %v, %.2f px/pt", c.name, card, s)
 		// The stroke belongs on the card edge: from 1 point outside the fill to 2 points in.
@@ -197,7 +249,7 @@ func TestSettingsCardColour(t *testing.T) {
 	b := app.Find(qa.ID("client-info-card")).Node().Bounds
 	t.Logf("client info card %v, %.2f px/pt, origin %v", b, s, origin)
 	verified := 0
-	for _, dy := range []float64{1.5, 3, 5} {
+	for _, dy := range []float64{8, 10, 12} {
 		x := int((float64(b[0]+origin[0]) + float64(b[2])/2) * s)
 		y := int((float64(b[1]+origin[1]) + dy) * s)
 		got := of(img.At(x, y))

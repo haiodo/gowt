@@ -162,14 +162,16 @@ func (c *rexChrome) update() {
 	look.SetToolbar(c.w, items...)
 }
 
-func sidebarMinWidth(itemWidth int) int { return 200 + 2*(itemWidth-36) }
+// sidebarMinWidth is the native minimum with one More item: the leading item and two item viewers.
+func sidebarMinWidth(itemWidth int) int { return 92 + 3*itemWidth }
 
-// sidebarToolbarSlots is how many Small Sidebar items fit before the sidebar edge. The two fitted
-// spacers also grow when AppKit's item viewer grows from 36 points to itemWidth.
+// sidebarMoreRight is AppKit's last viewer edge with the collapsible first spacer: the leading item
+// starts at 92, then the spacer and every visible item take one viewer each.
+func sidebarMoreRight(itemWidth, slots int) int { return 92 + (slots+2)*itemWidth }
+
 func sidebarToolbarSlots(width, itemWidth int) int {
-	lead := 156 + 2*(itemWidth-36)
 	for n := 3; n > 0; n-- {
-		if lead+itemWidth*n <= width+2 {
+		if sidebarMoreRight(itemWidth, n) <= width+2 {
 			return n
 		}
 	}
@@ -177,18 +179,12 @@ func sidebarToolbarSlots(width, itemWidth int) int {
 }
 
 func sidebarPlusFits(width, itemWidth int) bool {
-	return 156+2*(itemWidth-36)+4*itemWidth <= width+2
+	return width >= 288 && sidebarToolbarSlots(width, itemWidth) == 3 && sidebarMoreRight(itemWidth, 3) <= width+2
 }
 
-// sidebarTrailingGap is the unused part of the trailing inset after the fitted spacer reaches its
-// minimum. It grows from zero at minWidth and is capped by the native layout of the selected variant.
 func sidebarTrailingGap(width, itemWidth int) int {
 	width = max(width, sidebarMinWidth(itemWidth))
-	limit := 16 // spacerGap 4: 20 - 4
-	if sidebarToolbarSlots(width, itemWidth) == 3 && !sidebarPlusFits(width, itemWidth) {
-		limit = 8 // the three-item More variant has 2*spacerGap
-	}
-	return min(limit, width-sidebarMinWidth(itemWidth))
+	return width - sidebarMoreRight(itemWidth, sidebarToolbarSlots(width, itemWidth))
 }
 
 func rexSidebar(app *gowt.App, topInset int, ref **gowt.Panel, openSettings func()) gowt.Option {

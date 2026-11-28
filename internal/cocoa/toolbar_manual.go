@@ -107,6 +107,15 @@ func (s *toolbarState) overSidebarEnd(it ToolbarItem) bool {
 	return s.sidebar && it.SidebarEnd && !it.Space
 }
 
+func (s *toolbarState) hasSidebarEnd() bool {
+	for _, it := range s.items {
+		if s.overSidebarEnd(it) {
+			return true
+		}
+	}
+	return false
+}
+
 // overInspector reports whether it goes after the inspector separator: an Inspector item of a window
 // with an inspector.
 func (s *toolbarState) overInspector(it ToolbarItem) bool { return s.split != 0 && it.Inspector }
@@ -328,6 +337,10 @@ func symbolImage(name, label string) uintptr {
 func (s *toolbarState) item(target uintptr, id string) uintptr {
 	if id == sidebarSpacerID || id == sidebarEndID || id == centerSpacerID {
 		ti := msg(msg(class("NSToolbarItem"), "alloc"), "initWithItemIdentifier:", nsString(id))
+		if id == sidebarSpacerID && !s.hasSidebarEnd() {
+			// A decorative spacer may shrink below AppKit's default 44-point item viewer.
+			NewNSToolbarItemOverload1(int64(ti)).SetMinSize(NSSize{Width: 1, Height: 1})
+		}
 		v, width := newSpacer()
 		msg(ti, "setView:", v)
 		msg(v, "release")

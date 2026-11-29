@@ -43,8 +43,9 @@ func TestInspectorContentFullHeight(t *testing.T) {
 	if ib != [4]int32{640, 0, 260, 600} {
 		t.Errorf("full-height inspector %v, want the client top and full height", ib)
 	}
-	if ct != [4]int32{0, 52, 640, 548} || sh[1] != 52 {
-		t.Errorf("content or sash changed with the inspector content: %v %v", ct, sh)
+	_, _, wantCT, wantSH := inspectorFrames(0, 0, 900, 600, 260, 0, 52, sidebarDivider())
+	if ct != wantCT || sh != wantSH {
+		t.Errorf("content or sash changed with the inspector content: %v %v, want %v %v", ct, sh, wantCT, wantSH)
 	}
 	l.inspectorContentFullHeight = false
 	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)

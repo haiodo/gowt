@@ -116,6 +116,8 @@ func setGlassFocusRing(c *swt.Control, on bool) { fluent.GlassFocusRing(c, on) }
 
 func setToolbar(*swt.Shell, []ToolbarItem) bool { return false }
 
+func toolbarItemWidth(*swt.Shell, string) int { return 0 }
+
 func setGlassGroup(*swt.Composite, float64) {}
 
 func sidebarInset() int32 { return 0 }

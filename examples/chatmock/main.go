@@ -144,7 +144,7 @@ func main() {
 		var side, cont *gowt.Panel
 		w.Add(
 			gowt.VBox(gowt.ID("sidebar"), gowt.Ref(&side),
-				sidebar(app, header, sel, contentTopInset(w))),
+				sidebar(app, header, sel, look.TitleToolbarHeight(w))),
 			gowt.VBox(gowt.Ref(&cont),
 				content(app, header)))
 		look.SetSidebar(w, side, cont, gowt.Scaled(280))
@@ -157,7 +157,7 @@ func main() {
 		look.SetGlassTint(w, glassTint)
 		look.SetGlassTint(side, glassTint)
 		w.SetBackground(sidebarBg)
-		qa.HandleValue("inset", func(qa.Args) (any, error) { return contentTopInset(w), nil })
+		qa.HandleValue("inset", func(qa.Args) (any, error) { return look.TitleToolbarHeight(w), nil })
 		// QA resize hook: the regression test for the row width drives the sidebar splitter
 		// programmatically, no physical pointer.
 		qa.Handle("sidebar-width", func(a qa.Args) error { look.SetSidebarWidth(w, a.Int("width")); return nil })

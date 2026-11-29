@@ -1341,6 +1341,7 @@ gowt/look func SetGlassGroup(c Container, spacing float64)
 gowt/look func SetGlassRadius(c Container, r float64)
 gowt/look func SetGlassTint(c Container, tint github.com/haiodo/gowt.RGBA)
 gowt/look func SetInspector(w *github.com/haiodo/gowt.Window, content Container, inspector Container, width int)
+gowt/look func SetInspectorContentFullHeight(w *github.com/haiodo/gowt.Window, on bool)
 gowt/look func SetInspectorFixed(w *github.com/haiodo/gowt.Window, on bool)
 gowt/look func SetInspectorFullHeight(w *github.com/haiodo/gowt.Window, on bool)
 gowt/look func SetInspectorVisible(w *github.com/haiodo/gowt.Window, on bool)
@@ -1357,6 +1358,8 @@ gowt/look func SetSidebarWidth(w *github.com/haiodo/gowt.Window, width int)
 gowt/look func SetToolbar(w *github.com/haiodo/gowt.Window, items ...ToolbarItem) bool
 gowt/look func SidebarVisible(w *github.com/haiodo/gowt.Window) bool
 gowt/look func SidebarWidth(w *github.com/haiodo/gowt.Window) int
+gowt/look func TitleToolbarHeight(w *github.com/haiodo/gowt.Window) int
+gowt/look func ToolbarItemWidth(w *github.com/haiodo/gowt.Window, id string) int
 gowt/look type Backdrop int
 gowt/look type Container
 gowt/look type ToolbarItem struct

@@ -262,6 +262,12 @@ func SetToolbar(w *gowt.Window, items ...ToolbarItem) bool {
 	return ok
 }
 
+// ToolbarItemWidth returns the current width of the native AppKit item viewer for id on macOS. It reads
+// the current frame on every call, without a cache: after SetToolbar, a theme change or resize the next
+// call reports the newly laid-out frame. It returns 0 before a native frame is available, when id is
+// absent, and on other platforms.
+func ToolbarItemWidth(w *gowt.Window, id string) int { return toolbarItemWidth(w.Unwrap(), id) }
+
 // FocusSearch focuses the search field of the toolbar SetToolbar made for w (the item with OnSearch),
 // for an app that binds Cmd+F; it selects the text there and reports whether there is such a field. On
 // macOS the field is the NSSearchToolbarItem: a collapsed one expands first and takes the focus on the
@@ -325,6 +331,24 @@ func SetContentFullHeight(w *gowt.Window, on bool) {
 	s.SetDataKeyValue("look.contentFullHeight", on)
 	if l := layoutOf(w); l != nil {
 		l.contentFullHeight = on
+		s.Layout()
+	}
+}
+
+// TitleToolbarHeight returns the current height of the title bar and toolbar strip in points on macOS.
+// It reads the native layout at call time, including after SetToolbar, a resize or a pane Show/Hide.
+// It returns 0 on other platforms and where no full-size content strip exists.
+func TitleToolbarHeight(w *gowt.Window) int { return topInset(w.Unwrap()) }
+
+// SetInspectorContentFullHeight opts into an inspector whose composite starts at the window's top edge,
+// under the title bar and toolbar, like SetContentFullHeight for the central content. Call it before or
+// after SetInspector; false restores the default top inset. Other systems ignore it.
+func SetInspectorContentFullHeight(w *gowt.Window, on bool) {
+	on = on && contentFullHeightAvailable()
+	s := w.Unwrap()
+	s.SetDataKeyValue("look.inspectorContentFullHeight", on)
+	if l := layoutOf(w); l != nil {
+		l.inspectorContentFullHeight = on
 		s.Layout()
 	}
 }
@@ -466,10 +490,11 @@ func panesOf(w *gowt.Window, content Container) *paneLayout {
 	fullHeight, _ := s.GetDataKey("look.sidebarFullHeight").(bool)
 	contentFullHeight, _ := s.GetDataKey("look.contentFullHeight").(bool)
 	inspFullHeight, _ := s.GetDataKey("look.inspectorFullHeight").(bool)
+	inspContentFullHeight, _ := s.GetDataKey("look.inspectorContentFullHeight").(bool)
 	bottomFlush, _ := s.GetDataKey(bottomFlushKey).(bool)
 	fixed, _ := s.GetDataKey(inspectorFixedKey).(bool)
 	sidebarMin, _ := s.GetDataKey(sidebarMinKey).(int)
-	l := &paneLayout{Layout: swt.NewLayout(), w: w, content: ct, overlay: overlay, sidebarFullHeight: fullHeight, contentFullHeight: contentFullHeight, inspectorFullHeight: inspFullHeight, bottomFlush: bottomFlush, inspFixed: fixed, sidebarMin: int32(sidebarMin)}
+	l := &paneLayout{Layout: swt.NewLayout(), w: w, content: ct, overlay: overlay, sidebarFullHeight: fullHeight, contentFullHeight: contentFullHeight, inspectorFullHeight: inspFullHeight, inspectorContentFullHeight: inspContentFullHeight, bottomFlush: bottomFlush, inspFixed: fixed, sidebarMin: int32(sidebarMin)}
 	l.SetImpl_(l)
 	// The shell minimum is read once: on macOS 26 it read back 20 points taller than it was set, so a
 	// value read after each set grew.
@@ -689,16 +714,17 @@ func bottomOf(w *gowt.Window) *pane {
 // bottom panel, inspector.
 type paneLayout struct {
 	*swt.Layout
-	w                   *gowt.Window
-	side, insp, bottom  *pane // nil without SetSidebar, SetInspector, SetBottomPanel
-	content             *swt.Control
-	overlay             bool
-	sidebarFullHeight   bool
-	contentFullHeight   bool
-	inspectorFullHeight bool
-	bottomFlush         bool
-	inspFixed           bool
-	sidebarMin          int32
+	w                          *gowt.Window
+	side, insp, bottom         *pane // nil without SetSidebar, SetInspector, SetBottomPanel
+	content                    *swt.Control
+	overlay                    bool
+	sidebarFullHeight          bool
+	contentFullHeight          bool
+	inspectorFullHeight        bool
+	inspectorContentFullHeight bool
+	bottomFlush                bool
+	inspFixed                  bool
+	sidebarMin                 int32
 	// column is the frame of the content and the bottom panel at the last layout, under the area behind
 	// a floating sidebar beside the content.
 	column, under [4]int32
@@ -1113,7 +1139,7 @@ func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) 
 		}
 	}
 	pt := swt.NewPoint(l.requiredWidth(w), top+h)
-	if l.contentFullHeight {
+	if l.contentFullHeight || l.inspectorContentFullHeight {
 		pt.Y = h
 	}
 	if wHint != swt.DEFAULT {
@@ -1322,6 +1348,9 @@ func (p *pane) inspectorFrames(x, y, w, h, top int32) (bg, ib, rest, sh [4]int32
 	bg, ib, rest, sh = inspectorFrames(x, y, w, h, p.shown(), p.inset(), top, sidebarDivider())
 	if p.l != nil && p.l.overlay && p.inset() > 0 {
 		ib[3] = max(ib[3]-p.inset(), 0)
+	}
+	if p.l != nil && p.l.inspectorContentFullHeight {
+		ib = contentFullFrame(ib, y, top)
 	}
 	return
 }

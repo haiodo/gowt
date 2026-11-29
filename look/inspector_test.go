@@ -36,6 +36,29 @@ func TestInspectorFrames(t *testing.T) {
 	}
 }
 
+func TestInspectorContentFullHeight(t *testing.T) {
+	l := &paneLayout{inspectorContentFullHeight: true}
+	p := &pane{l: l, kind: inspectorPane, width: 260}
+	_, ib, ct, sh := p.inspectorFrames(0, 0, 900, 600, 52)
+	if ib != [4]int32{640, 0, 260, 600} {
+		t.Errorf("full-height inspector %v, want the client top and full height", ib)
+	}
+	if ct != [4]int32{0, 52, 640, 548} || sh[1] != 52 {
+		t.Errorf("content or sash changed with the inspector content: %v %v", ct, sh)
+	}
+	l.inspectorContentFullHeight = false
+	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)
+	if ib != [4]int32{640, 52, 260, 548} {
+		t.Errorf("default inspector %v, want the toolbar inset", ib)
+	}
+	l.contentFullHeight = true
+	l.inspectorContentFullHeight = true
+	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)
+	if ib[1] != 0 {
+		t.Errorf("content and inspector full height together: inspector y %d", ib[1])
+	}
+}
+
 func TestInspectorHiddenFrames(t *testing.T) {
 	for _, div := range []int32{0, 4} {
 		bg, ib, ct, sh := inspectorFrames(10, 0, 900, 600, 0, 0, 52, div)

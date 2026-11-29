@@ -24,9 +24,9 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	tab := newSessionTab(app)
 	chrome := &rexChrome{w: w, more: more, tab: tab, variant: -1, initialWidth: sidebarInitialWidth(sidebarItemWidth(w))}
 	var split *gowt.SplitView
-	// The toolbar must exist before titleInset measures the strip it takes.
+	// The toolbar must exist before TitleToolbarHeight measures the strip it takes.
 	chrome.update()
-	topInset := titleInset(w)
+	topInset := look.TitleToolbarHeight(w)
 	var sidebar, content *gowt.Panel
 	w.Add(rexSidebar(app, topInset, &sidebar, openSettings), rexContent(app, w, &content, openSettings, tab, &split))
 	look.SetSidebar(w, sidebar, content, chrome.initialWidth)
@@ -171,6 +171,14 @@ func (c *rexChrome) update() {
 		items = append(items, more)
 	}
 	look.SetToolbar(c.w, items...)
+}
+
+// sidebarItemWidth uses the current native measurement, with 36 points as the pre-layout estimate.
+func sidebarItemWidth(w *gowt.Window) int {
+	if width := look.ToolbarItemWidth(w, "toggle-sidebar"); width > 0 {
+		return width
+	}
+	return 36
 }
 
 func sidebarInitialWidth(itemWidth int) int {

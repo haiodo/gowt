@@ -12,6 +12,11 @@ Generated vs hand-written:
 - Hand-written code lives in `*_manual*.go` files and in the packages outside `swt/`, `internal/cocoa`, `internal/win32`, `internal/gtk`, `internal/webkit` (facade root, `look`, `icons`, `svg`, `rx`, `gfx`, `webview`, `qa`, `browser` bridge). In generated packages only `*_manual*.go` is hand-written, including in `jface` (the layout/widget factories are translated).
 - After a feature change, update its row in [docs/code-map.md](docs/code-map.md).
 
+Examples:
+
+- Non-test application code in `examples/` must use only public gowt APIs. Never import `github.com/haiodo/gowt/internal/...`: when a capability is internal, expose a minimal public API with tests and documentation, then migrate the example to it.
+- This rule does not apply to generated low-level SWT/JFace ports or test-only QA helpers.
+
 Git:
 
 - Never push.

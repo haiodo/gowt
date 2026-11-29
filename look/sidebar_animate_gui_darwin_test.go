@@ -385,11 +385,9 @@ func TestSidebarToolbarInsideDrag(t *testing.T) {
 				e := swt.NewEvent()
 				e.X, e.Y, e.Button = x0, sash.GetBounds().Y, 1
 				sash.NotifyListeners(swt.MouseDown, e)
-				viewer := 36
-				for _, b := range cocoa.ToolbarButtonsOf(w.Unwrap().View).List() {
-					if b.ID == "toggle" && b.Bounds[2] > 0 {
-						viewer = b.Bounds[2]
-					}
+				viewer := look.ToolbarItemWidth(w, "toggle")
+				if viewer == 0 {
+					viewer = 36
 				}
 				narrow := narrowSidebarWidth(viewer)
 				for _, width := range []int{260, narrow} {

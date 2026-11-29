@@ -250,6 +250,15 @@ func (t nativeToolbar) Buttons() []qaview.ToolbarButton {
 
 func (t nativeToolbar) Click(n int) bool { return t.b.Click(n) }
 
+func toolbarItemWidth(s *swt.Shell, id string) int {
+	for _, b := range cocoa.ToolbarButtonsOf(s.View).List() {
+		if b.ID == id {
+			return b.Bounds[2]
+		}
+	}
+	return 0
+}
+
 func setToolbar(s *swt.Shell, items []ToolbarItem) bool {
 	ok := cocoa.InstallToolbar(s.View, toolbarItems(items))
 	// The handles look the toolbar up on every call: SetSidebar rebuilds it behind this function.

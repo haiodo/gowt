@@ -99,6 +99,11 @@ func TestSidebarToolbarSlotWidths(t *testing.T) {
 			t.Errorf("macOS 26 width %d slots %d: native right %d, want %d", tc.width, tc.slots, got, tc.right)
 		}
 	}
+	for _, tc := range []struct{ viewer, initial int }{{36, 264}, {44, 268}} {
+		if got := sidebarInitialWidth(tc.viewer); got != tc.initial {
+			t.Errorf("viewer %d: initial width %d, want %d", tc.viewer, got, tc.initial)
+		}
+	}
 	if got := sidebarToolbarSlots(33, 36); got != 0 {
 		t.Errorf("hide animation below the minimum keeps %d slots, want 0", got)
 	}

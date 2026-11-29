@@ -22,14 +22,14 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	more.Item("Commands", func() {})
 	more.Item("New Session", func() {})
 	tab := newSessionTab(app)
-	chrome := &rexChrome{w: w, more: more, tab: tab, variant: -1}
+	chrome := &rexChrome{w: w, more: more, tab: tab, variant: -1, initialWidth: sidebarInitialWidth(sidebarItemWidth(w))}
 	var split *gowt.SplitView
 	// The toolbar must exist before titleInset measures the strip it takes.
 	chrome.update()
 	topInset := titleInset(w)
 	var sidebar, content *gowt.Panel
 	w.Add(rexSidebar(app, topInset, &sidebar, openSettings), rexContent(app, w, &content, openSettings, tab, &split))
-	look.SetSidebar(w, sidebar, content, gowt.Scaled(264))
+	look.SetSidebar(w, sidebar, content, chrome.initialWidth)
 	look.SetSidebarMinWidth(w, gowt.Scaled(200))
 	look.SetContentFullHeight(w, true)
 	chrome.update()
@@ -78,7 +78,8 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	qa.Handle("reset", func(qa.Args) error {
 		chrome.hidden = false
 		look.SetSidebarVisible(w, true)
-		look.SetSidebarWidth(w, gowt.Scaled(264))
+		chrome.initialWidth = sidebarInitialWidth(sidebarItemWidth(w))
+		look.SetSidebarWidth(w, chrome.initialWidth)
 		split.SetWeights(50, 50)
 		chrome.update()
 		return nil
@@ -95,16 +96,18 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 		return nil
 	})
 	w.OnKey("Cmd+,", openSettings)
+	app.Async(chrome.update)
 	return w
 }
 
 type rexChrome struct {
-	w        *gowt.Window
-	more     *gowt.Menu
-	tab      *sessionTab
-	variant  int
-	minWidth int
-	hidden   bool
+	w            *gowt.Window
+	more         *gowt.Menu
+	tab          *sessionTab
+	variant      int
+	minWidth     int
+	initialWidth int
+	hidden       bool
 }
 
 func (c *rexChrome) toggle() {
@@ -121,6 +124,14 @@ func (c *rexChrome) update() {
 	if c.minWidth != minWidth {
 		c.minWidth = minWidth
 		look.SetSidebarMinWidth(c.w, minWidth)
+	}
+	initialWidth := sidebarInitialWidth(itemWidth)
+	if c.initialWidth != initialWidth {
+		previous := c.initialWidth
+		c.initialWidth = initialWidth
+		if look.SidebarWidth(c.w) == previous {
+			look.SetSidebarWidth(c.w, initialWidth)
+		}
 	}
 	if look.SidebarVisible(c.w) {
 		width = look.SidebarWidth(c.w)
@@ -160,6 +171,10 @@ func (c *rexChrome) update() {
 		items = append(items, more)
 	}
 	look.SetToolbar(c.w, items...)
+}
+
+func sidebarInitialWidth(itemWidth int) int {
+	return max(gowt.Scaled(264), sidebarMoreRight(itemWidth, 2))
 }
 
 // sidebarMinWidth is the native minimum with one More item: the leading item and two item viewers.

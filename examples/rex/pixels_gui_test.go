@@ -316,7 +316,7 @@ func TestAppearanceSwitch(t *testing.T) {
 	} {
 		app.State("appearance", "mode", c.mode)
 		app.Settle()
-		rexImg := shotPNG(t, app.Shot("rex-"+c.mode))
+		rexImg := shotPNG(t, app.ShotOf("rex-"+c.mode, qa.ID("codex-tab")))
 		setImg := shotPNG(t, app.ShotOf("settings-"+c.mode, qa.ID("settings-list")))
 		tabs := strip(tab, origins["rex"], rexImg, rex)
 		// The tab strip is filled with the card colour and holds the title and a tinted icon.

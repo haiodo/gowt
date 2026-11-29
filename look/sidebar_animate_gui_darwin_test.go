@@ -334,6 +334,16 @@ func TestSidebarSashAtCardEdge(t *testing.T) {
 	}
 }
 
+func narrowSidebarWidth(viewer int) int { return max(220, 92+3*viewer) }
+
+func TestNarrowSidebarWidth(t *testing.T) {
+	for _, tc := range []struct{ viewer, width int }{{36, 220}, {44, 224}} {
+		if got := narrowSidebarWidth(tc.viewer); got != tc.width {
+			t.Errorf("viewer %d: narrow width %d, want %d", tc.viewer, got, tc.width)
+		}
+	}
+}
+
 // A drag lays the toolbar items out in the same frame: More stays inside the sidebar edge.
 func TestSidebarToolbarInsideDrag(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
@@ -375,7 +385,14 @@ func TestSidebarToolbarInsideDrag(t *testing.T) {
 				e := swt.NewEvent()
 				e.X, e.Y, e.Button = x0, sash.GetBounds().Y, 1
 				sash.NotifyListeners(swt.MouseDown, e)
-				for _, width := range []int{260, 220} {
+				viewer := 36
+				for _, b := range cocoa.ToolbarButtonsOf(w.Unwrap().View).List() {
+					if b.ID == "toggle" && b.Bounds[2] > 0 {
+						viewer = b.Bounds[2]
+					}
+				}
+				narrow := narrowSidebarWidth(viewer)
+				for _, width := range []int{260, narrow} {
 					send(x0 + int32(width-300))
 					if got := look.SidebarWidth(w); got != width {
 						t.Errorf("drag gave width %d, want %d", got, width)
@@ -392,7 +409,7 @@ func TestSidebarToolbarInsideDrag(t *testing.T) {
 					}
 				}
 				e = swt.NewEvent()
-				e.X, e.Y, e.Button = x0+int32(220-300), sash.GetBounds().Y, 1
+				e.X, e.Y, e.Button = x0+int32(narrow-300), sash.GetBounds().Y, 1
 				sash.NotifyListeners(swt.MouseUp, e)
 				w.Close()
 			})

@@ -13,7 +13,7 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	w := app.Window("Rex")
 	w.SetSize(1280, 800)
 	w.SetMinSize(900, 600)
-	w.SetTitle("")
+	look.SetTitleVisible(w, false)
 	w.SetBackground(bgApp)
 	look.SetFullSizeContent(w, true)
 	look.SetSidebarFullHeight(w, true)

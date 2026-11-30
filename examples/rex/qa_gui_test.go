@@ -282,6 +282,19 @@ func contains(list []string, want string) bool {
 	return false
 }
 
+// The document titles stay selectable through QA even while their native title is hidden.
+func TestTitleVisibilityQA(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1 to open windows")
+	}
+	app := qatest.App(t)
+	app.Settle()
+	t.Logf("Rex shot: %s", app.ShotTitle("rex-title", "Rex"))
+	app.Find(qa.ID("open-settings-sidebar")).Click()
+	app.Settle()
+	t.Logf("Preferences shot: %s", app.ShotTitle("preferences-title", "Preferences"))
+}
+
 type sashState struct {
 	X     int `json:"x"`
 	Inset int `json:"inset"`

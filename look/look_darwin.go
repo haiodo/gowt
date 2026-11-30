@@ -20,6 +20,16 @@ func setBackdrop(s *swt.Shell, b Backdrop) {
 
 func topInset(s *swt.Shell) int { return cocoa.ContentTopInset(s.View) }
 
+func setTitleVisible(s *swt.Shell, visible bool) {
+	w := cocoa.Msg(s.View.Id, "window")
+	// AppKit: NSWindowTitleVisible = 0, NSWindowTitleHidden = 1.
+	v := int64(1)
+	if visible {
+		v = 0
+	}
+	cocoa.Msg(w, "setTitleVisibility:", v)
+}
+
 func classic() { cocoa.RequireCompatibleLook() }
 
 func setFullSizeContent(s *swt.Shell, on bool) {

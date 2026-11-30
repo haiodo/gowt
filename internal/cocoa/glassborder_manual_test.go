@@ -117,6 +117,54 @@ func TestGlassFocusRing(t *testing.T) {
 	})
 }
 
+func TestBottomTopLineFollowsBackdrop(t *testing.T) {
+	if !GlassAvailable() {
+		t.Skip("no NSGlassEffectView")
+	}
+	onMain(func() {
+		v := msg(msg(class("NSView"), "alloc"), "init")
+		host := msg(msg(class("NSView"), "alloc"), "init")
+		defer msg(host, "release")
+		defer msg(v, "release")
+		msg(host, "addSubview:", v)
+		view := NewNSViewOverload1(int64(v))
+		InstallBackdrop(view, BackdropGlass, false)
+		ClipBackdrop(view)
+		SetBackdropFrame(view, 264, 167, 816, 200)
+		SetTopLine(view)
+		line := getAssociated(v, sel("gowtEdgeLine"))
+		SetBackdropFrame(view, 264, 560, 609, 200)
+		backdrop := NewNSViewOverload1(int64(getAssociated(v, backdropKey()))).Frame()
+		separator := NewNSViewOverload1(int64(line)).Frame()
+		if separator.X != backdrop.X || separator.Y != backdrop.Y || separator.Width != backdrop.Width || separator.Height != 1 {
+			t.Errorf("SetBackdropFrame left separator at %+v, want top edge of %+v", separator, backdrop)
+		}
+		InstallBackdrop(view, BackdropGlass, false)
+		if current := getAssociated(v, sel("gowtEdgeLine")); current == line {
+			t.Error("backdrop replacement kept the separator on the old superview")
+		}
+		SetBackdropFrame(view, 264, 560, 609, 200)
+		SetTopLine(view)
+		line = getAssociated(v, sel("gowtEdgeLine"))
+		separator = NewNSViewOverload1(int64(line)).Frame()
+		if separator.X != backdrop.X || separator.Y != backdrop.Y || separator.Width != backdrop.Width || separator.Height != 1 {
+			t.Errorf("replacement separator frame %+v, want top edge of %+v", separator, backdrop)
+		}
+		inspector := msg(msg(class("NSView"), "alloc"), "init")
+		defer msg(inspector, "release")
+		msg(host, "addSubview:", inspector)
+		other := NewNSViewOverload1(int64(inspector))
+		InstallBackdrop(other, BackdropGlass, false)
+		ClipBackdrop(other)
+		SetBackdropFrame(other, 773, 0, 307, 667)
+		SetEdgeLine(other)
+		vertical := NewNSViewOverload1(int64(getAssociated(inspector, sel("gowtEdgeLine")))).Frame()
+		if vertical.Width != 1 || vertical.Height != 667 {
+			t.Errorf("vertical inspector divider changed to %+v", vertical)
+		}
+	})
+}
+
 func TestClippedInspectorGlass(t *testing.T) {
 	if !GlassAvailable() {
 		t.Skip("no NSGlassEffectView")

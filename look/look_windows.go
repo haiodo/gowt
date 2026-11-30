@@ -68,6 +68,8 @@ func setBackdrop(s *swt.Shell, b Backdrop) {
 
 func topInset(*swt.Shell) int { return 0 }
 
+func setTitleVisible(*swt.Shell, bool) {}
+
 func setRoundedCorners(s *swt.Shell, on bool) {
 	if windowsBuild() < buildWin11 {
 		return

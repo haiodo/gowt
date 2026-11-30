@@ -84,6 +84,18 @@ type toolbarBar struct {
 	search     *gowt.TextView // the search field of an OnSearch item
 }
 
+func titleText(s *swt.Shell) string {
+	visible, ok := s.GetDataKey("look.titleVisible").(bool)
+	return titleTextOf(s.GetText(), !ok || visible)
+}
+
+func titleTextOf(text string, visible bool) string {
+	if !visible {
+		return ""
+	}
+	return text
+}
+
 var bars = map[*swt.Shell]*toolbarBar{}
 
 func barOf(w *gowt.Window) *toolbarBar {
@@ -95,9 +107,9 @@ func barOf(w *gowt.Window) *toolbarBar {
 	bars[s] = b
 	s.AddListener(swt.Dispose, b)
 	s.GetDisplay().AddListener(swt.Settings, b)
-	s.SetDataKeyValue(titleHookKey, func(t string) {
+	s.SetDataKeyValue(titleHookKey, func(string) {
 		if b.title != nil {
-			b.title.SetText(t)
+			b.title.SetText(titleText(s))
 			b.panel.Unwrap().Layout()
 		}
 	})
@@ -228,7 +240,7 @@ func (b *toolbarBar) fill() {
 		cells = append(cells, barCell{item: it, widget: c, flex: it.Space})
 	}
 	growTitle := !spaced && len(centered) == 0
-	p.Add(gowt.Label(b.w.Unwrap().GetText(), gowt.Cell(gowt.GridCell{GrowX: growTitle, Align: gowt.AlignFill, VAlign: gowt.AlignCenter}), gowt.Ref(&b.title)))
+	p.Add(gowt.Label(titleText(b.w.Unwrap()), gowt.Cell(gowt.GridCell{GrowX: growTitle, Align: gowt.AlignFill, VAlign: gowt.AlignCenter}), gowt.Ref(&b.title)))
 	if gowt.ChosenDensity().Legacy() {
 		size := 0
 		if fd := b.title.Unwrap().GetFont().GetFontData(); len(fd) > 0 {

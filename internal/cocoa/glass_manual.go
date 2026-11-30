@@ -89,6 +89,10 @@ func installBackdrop(view *NSView, kind int, window, child bool) (had bool) {
 	initAssociated()
 	v := uintptr(view.Id)
 	if old := getAssociated(v, backdropKey()); old != 0 {
+		if line := getAssociated(v, sel("gowtEdgeLine")); line != 0 {
+			msg(line, "removeFromSuperview")
+			setAssociated(v, sel("gowtEdgeLine"), 0, 1)
+		}
 		msg(old, "removeFromSuperview")
 		setAssociated(v, backdropKey(), 0, 1)
 		had = true

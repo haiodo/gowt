@@ -335,6 +335,18 @@ func SetContentFullHeight(w *gowt.Window, on bool) {
 	}
 }
 
+// SetTitleVisible hides the native document title or look widget toolbar label without changing Window.SetTitle.
+// The document name stays available to QA and accessibility, and later title updates keep it hidden.
+func SetTitleVisible(w *gowt.Window, visible bool) {
+	s := w.Unwrap()
+	s.SetDataKeyValue("look.titleVisible", visible)
+	setTitleVisible(s, visible)
+	if b := bars[s]; b != nil && b.title != nil {
+		b.title.SetText(titleText(s))
+		b.panel.Unwrap().Layout()
+	}
+}
+
 // TitleToolbarHeight returns the current height of the title bar and toolbar strip in points on macOS.
 // It reads the native layout at call time, including after SetToolbar, a resize or a pane Show/Hide.
 // It returns 0 on other platforms and where no full-size content strip exists.

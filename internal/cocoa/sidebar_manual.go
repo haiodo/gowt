@@ -113,6 +113,12 @@ func edgeLine(view *NSView, top bool) {
 		setAssociated(v, key, line, 1)
 		msg(line, "release")
 	}
+	setAssociated(v, sel("gowtEdgeLineTop"), msg(class("NSNumber"), "numberWithBool:", boolArg(top)), 1)
+	setEdgeLineFrame(view, line, top)
+}
+
+func setEdgeLineFrame(view *NSView, line uintptr, top bool) {
+	bd := getAssociated(uintptr(view.Id), backdropKey())
 	r := NewNSViewOverload1(int64(bd)).Frame()
 	if top {
 		// the superview is flipped (an SWT view): the top edge is the smallest y
@@ -321,6 +327,9 @@ func SetBackdropFrame(view *NSView, x, y, w, h float64) {
 	initAssociated()
 	if bd := getAssociated(uintptr(view.Id), backdropKey()); bd != 0 {
 		msgRectOnly(bd, sel("setFrame:"), NSRect{X: x, Y: y, Width: w, Height: h})
+	}
+	if top := getAssociated(uintptr(view.Id), sel("gowtEdgeLineTop")); top != 0 {
+		edgeLine(view, msg(top, "boolValue") != 0)
 	}
 }
 

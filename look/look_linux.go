@@ -13,6 +13,8 @@ func setRoundedCorners(*swt.Shell, bool) {}
 
 func topInset(*swt.Shell) int { return 0 }
 
+func setTitleVisible(*swt.Shell, bool) {}
+
 func classic() {}
 
 func setFullSizeContent(*swt.Shell, bool) {}

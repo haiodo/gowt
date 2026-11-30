@@ -35,7 +35,7 @@ func settingsWindow(app *gowt.App) (*gowt.Window, *drawnList) {
 	w := app.Window("Preferences")
 	w.SetSize(1180, 760)
 	w.SetMinSize(860, 560)
-	w.SetTitle("")
+	look.SetTitleVisible(w, false)
 	w.SetBackground(bgSidebar)
 	look.SetFullSizeContent(w, true)
 	look.SetSidebarFullHeight(w, true)

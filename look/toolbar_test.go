@@ -8,6 +8,18 @@ import (
 	"github.com/haiodo/gowt/swt"
 )
 
+func TestTitleText(t *testing.T) {
+	if got := titleTextOf("Document", true); got != "Document" {
+		t.Errorf("default title %q", got)
+	}
+	if got := titleTextOf("Document *", false); got != "" {
+		t.Errorf("dirty title became visible %q", got)
+	}
+	if got := titleTextOf("Document *", true); got != "Document *" {
+		t.Errorf("restored title %q", got)
+	}
+}
+
 func TestBarForeground(t *testing.T) {
 	black, white := swt.RGB{Red: 0, Green: 0, Blue: 0}, swt.RGB{Red: 255, Green: 255, Blue: 255}
 	dark := swt.RGB{Red: 30, Green: 31, Blue: 34}

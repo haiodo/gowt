@@ -3,6 +3,7 @@ package look_test
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 
@@ -79,6 +80,12 @@ func TestInspectorHide(t *testing.T) {
 		}
 		if look.SidebarVisible(w) || look.SidebarWidth(w) != 0 {
 			t.Error("an inspector window reports a sidebar")
+		}
+		if runtime.GOOS == "darwin" {
+			visible, ok := inspectorEdgeLineVisible(insp)
+			if !ok || !visible {
+				t.Errorf("default native inspector edge line: visible %v, exists %v", visible, ok)
+			}
 		}
 
 		look.SetInspectorVisible(w, false)

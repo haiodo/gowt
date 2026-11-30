@@ -92,6 +92,13 @@ func SetEdgeLineHidden(view *NSView, hidden bool) {
 	}
 }
 
+// EdgeLineVisible reports whether the separator of SetEdgeLine exists and is visible; for tests.
+func EdgeLineVisible(view *NSView) (visible, ok bool) {
+	initAssociated()
+	line := getAssociated(uintptr(view.Id), sel("gowtEdgeLine"))
+	return line != 0 && msg(line, "isHidden")&0xff == 0, line != 0
+}
+
 // SetTopLine is SetEdgeLine along the top edge of the backdrop of view, its full width, for a bottom
 // panel; it hides while the backdrop is 0 high.
 func SetTopLine(view *NSView) { edgeLine(view, true) }

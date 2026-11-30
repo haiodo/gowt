@@ -10,8 +10,8 @@ import (
 	"github.com/haiodo/gowt/swt"
 )
 
-// The inspector content can join full-height central content at the client top. Its flag survives
-// toolbar rebuilds, visibility, programmatic resizing and a sash drag; off restores the native strip.
+// The inspector content can join full-height central content at the client top. Its flag and a hidden
+// native edge line survive toolbar rebuilds, visibility, resizing and a sash drag; off restores the strip.
 func TestInspectorContentFullHeight(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
 		t.Skip("set GOWT_GUI_TEST=1")
@@ -26,6 +26,7 @@ func TestInspectorContentFullHeight(t *testing.T) {
 				gowt.VBox(gowt.Ref(&inspector)))
 			look.SetContentFullHeight(w, true)
 			look.SetInspectorContentFullHeight(w, true) // before SetInspector
+			look.SetInspectorEdgeLineVisible(w, false)  // before SetInspector
 			look.SetInspector(w, content, inspector, 260)
 			info := look.ToolbarItem{Title: "Info", ID: "info", Symbol: "info.circle", Inspector: true, OnClick: func() {}}
 			look.SetToolbar(w, info)
@@ -47,35 +48,40 @@ func TestInspectorContentFullHeight(t *testing.T) {
 						t.Errorf("%s: inspector field y %d, want at least title/toolbar height %d", stage, got, current)
 					}
 				}
-				check := func(stage string, inspectorY int) {
+				check := func(stage string, inspectorY int, edgeVisible bool) {
 					cb, ib := content.Unwrap().GetBounds(), inspector.Unwrap().GetBounds()
 					if cb.Y != 0 || int(ib.Y) != inspectorY {
 						t.Errorf("%s: content y %d, inspector y %d, want 0 and %d", stage, cb.Y, ib.Y, inspectorY)
 					}
+					visible, ok := inspectorEdgeLineVisible(inspector)
+					if !ok || visible != edgeVisible {
+						t.Errorf("%s: native inspector edge line visible %v, exists %v, want visible %v", stage, visible, ok, edgeVisible)
+					}
 				}
-				check("enabled before SetInspector", 0)
+				check("enabled before SetInspector", 0, false)
 				checkField("enabled before SetInspector")
 				look.SetInspectorContentFullHeight(w, false)
-				check("disabled", top)
+				check("disabled", top, false)
 				look.SetInspectorContentFullHeight(w, true)
-				check("re-enabled", 0)
+				check("re-enabled", 0, false)
 				look.SetInspectorVisible(w, false)
 				if look.InspectorVisible(w) {
 					t.Error("inspector stayed visible")
 				}
 				look.SetInspectorVisible(w, true)
-				check("show after hide", 0)
+				check("show after hide", 0, false)
 				look.SetInspectorWidth(w, 300)
 				if got := look.InspectorWidth(w); got != 300 {
 					t.Errorf("programmatic inspector width %d, want 300", got)
 				}
+				check("inspector width changed", 0, false)
 				look.SetToolbar(w, info)
 				app.Flush()
-				check("toolbar rebuilt", 0)
+				check("toolbar rebuilt", 0, false)
 				checkField("toolbar rebuilt")
 				w.SetSize(1000, 650)
 				app.Flush()
-				check("window resized", 0)
+				check("window resized", 0, false)
 				checkField("window resized")
 				if look.TitleToolbarHeight(w) <= 0 {
 					t.Error("title/toolbar height unavailable after resize")
@@ -98,15 +104,21 @@ func TestInspectorContentFullHeight(t *testing.T) {
 				if got := look.InspectorWidth(w); got != 340 {
 					t.Errorf("inspector width after drag %d, want 340", got)
 				}
-				check("sash dragged", 0)
+				check("sash dragged", 0, false)
 				app.SetAppearance(gowt.AppearanceLight)
 				app.Flush()
-				check("light", 0)
+				check("light", 0, false)
 				checkField("light")
 				app.SetAppearance(gowt.AppearanceDark)
 				app.Flush()
-				check("dark", 0)
+				check("dark", 0, false)
 				checkField("dark")
+				look.SetInspectorEdgeLineVisible(w, true)
+				check("edge line re-enabled", 0, true)
+				checkField("edge line re-enabled")
+				look.SetInspectorEdgeLineVisible(w, false)
+				check("edge line hidden again", 0, false)
+				checkField("edge line hidden again")
 				w.Close()
 			})
 		})

@@ -365,6 +365,17 @@ func SetInspectorContentFullHeight(w *gowt.Window, on bool) {
 	}
 }
 
+// SetInspectorEdgeLineVisible shows or hides only the native full-height line at the inspector's leading
+// edge. The default is true. Call before or after SetInspector; the setting survives later layouts.
+// Other systems keep the setting but have no such line to change.
+func SetInspectorEdgeLineVisible(w *gowt.Window, visible bool) {
+	s := w.Unwrap()
+	s.SetDataKeyValue("look.inspectorEdgeLineVisible", visible)
+	if l := layoutOf(w); l != nil && l.insp != nil {
+		s.Layout()
+	}
+}
+
 // SetBottomPanelFloating floats the bottom panel in a panes overlay window (the default); false
 // fills the central column edge to edge, square, like a non-overlay panel.
 func SetBottomPanelFloating(w *gowt.Window, on bool) {

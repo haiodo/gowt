@@ -480,7 +480,8 @@ func syncInspector(ib *swt.Composite, bg [4]int32, floating bool) {
 	}
 	cocoa.SetGlassCornerRadius(ib.View, radius)
 	cocoa.SetEdgeLine(ib.View)
-	cocoa.SetEdgeLineHidden(ib.View, floating || bg[2] == 0)
+	visible, ok := ib.GetShell().GetDataKey("look.inspectorEdgeLineVisible").(bool)
+	cocoa.SetEdgeLineHidden(ib.View, floating || bg[2] == 0 || ok && !visible)
 	cocoa.SetInspectorDivider(ib.View, float64(bg[0]), bg[2] == 0)
 }
 

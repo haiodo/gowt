@@ -40,13 +40,20 @@ func SetSidebarScrollUnderToolbar(view *NSView, on bool) {
 				s.window = w
 				s.automatic = msg(v, "automaticallyAdjustsContentInsets")
 				OSObjc_msgSend_stretOverload9(&s.insets, int64(v), int64(sel("contentInsets")))
+				msg(v, "retain")
+			}
+			if getAssociated(uintptr(view.Id), backdropKey()) == 0 {
+				if s.edge != 0 {
+					msg(s.edge, "removeFromSuperview")
+					s.edge = 0
+				}
+			} else if s.edge == 0 {
 				s.edge = msg(msg(sidebarScrollMaterialClass(), "alloc"), "init")
 				msg(s.edge, "setMaterial:", 10) // NSVisualEffectMaterialHeaderView
 				msg(s.edge, "setBlendingMode:", 1)
 				msg(s.edge, "setState:", 0) // follows the window's active state
 				msg(s.edge, "setWantsLayer:", 1)
 				msg(msg(s.edge, "layer"), "setMask:", msg(class("CAGradientLayer"), "layer"))
-				msg(v, "retain")
 				msg(v, "addSubview:", s.edge)
 				msg(s.edge, "release")
 			}
@@ -54,7 +61,9 @@ func SetSidebarScrollUnderToolbar(view *NSView, on bool) {
 			s.window = w
 			sidebarScrolls[v] = s
 			msg(v, "setAutomaticallyAdjustsContentInsets:", 1)
-			syncSidebarScrollEdge(v, s.edge)
+			if s.edge != 0 {
+				syncSidebarScrollEdge(v, s.edge)
+			}
 			return
 		}
 		subs := msg(v, "subviews")

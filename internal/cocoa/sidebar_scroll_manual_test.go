@@ -27,6 +27,21 @@ func TestSidebarScrollUnderToolbar(t *testing.T) {
 		msgRectOnly(uintptr(sv.Id), sel("setContentInsets:"), original)
 		SetSidebarScrollUnderToolbar(root, true)
 		state, ok := sidebarScrolls[uintptr(sv.Id)]
+		if !ok || state.edge != 0 {
+			t.Error("plain sidebar created scroll material")
+		}
+		if msg(uintptr(sv.Id), "automaticallyAdjustsContentInsets")&255 == 0 {
+			t.Error("plain sidebar disabled automatic content insets")
+		}
+		SetSidebarScrollUnderToolbar(root, false)
+		var initialRestored NSRect
+		OSObjc_msgSend_stretOverload9(&initialRestored, int64(sv.Id), int64(sel("contentInsets")))
+		if initialRestored != original || msg(uintptr(sv.Id), "automaticallyAdjustsContentInsets")&255 != 0 {
+			t.Errorf("initial plain sidebar insets restored as %+v", initialRestored)
+		}
+		InstallBackdrop(root, BackdropGlass, false)
+		SetSidebarScrollUnderToolbar(root, true)
+		state, ok = sidebarScrolls[uintptr(sv.Id)]
 		if !ok {
 			fatalf(t, "top scroll view has no material")
 		}
@@ -51,6 +66,28 @@ func TestSidebarScrollUnderToolbar(t *testing.T) {
 		}
 		if msg(msg(layer, "animationKeys"), "count") != 0 {
 			t.Error("mask resize animated")
+		}
+		var currentInsets NSRect
+		OSObjc_msgSend_stretOverload9(&currentInsets, int64(sv.Id), int64(sel("contentInsets")))
+		InstallBackdrop(root, BackdropNone, false)
+		SetSidebarScrollUnderToolbar(root, true)
+		state, ok = sidebarScrolls[uintptr(sv.Id)]
+		if !ok || state.edge != 0 {
+			t.Error("material retained without sidebar backdrop")
+		}
+		var plainInsets NSRect
+		OSObjc_msgSend_stretOverload9(&plainInsets, int64(sv.Id), int64(sel("contentInsets")))
+		if plainInsets != currentInsets || msg(uintptr(sv.Id), "automaticallyAdjustsContentInsets")&255 == 0 {
+			t.Errorf("plain sidebar insets changed to %+v", plainInsets)
+		}
+		SetSidebarScrollUnderToolbar(root, true)
+		if state = sidebarScrolls[uintptr(sv.Id)]; state.edge != 0 {
+			t.Error("material returned without sidebar backdrop")
+		}
+		InstallBackdrop(root, BackdropGlass, false)
+		SetSidebarScrollUnderToolbar(root, true)
+		if state = sidebarScrolls[uintptr(sv.Id)]; state.edge == 0 {
+			t.Error("material did not return with sidebar backdrop")
 		}
 		msg(uintptr(sv.Id), "removeFromSuperview")
 		SetSidebarScrollUnderToolbar(root, true)

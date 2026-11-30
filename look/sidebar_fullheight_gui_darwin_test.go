@@ -106,6 +106,32 @@ func TestSidebarFullHeightScrollUnderToolbar(t *testing.T) {
 				look.SetSidebarWidth(w, 300)
 				app.Flush()
 				checkMaterial(true)
+				var beforeGlassOff cocoa.NSRect
+				cocoa.OSObjc_msgSend_stretOverload9(&beforeGlassOff, scrollID, cocoa.OSSel_registerName("contentInsets"))
+				look.SetGlass(sidebar, false)
+				w.Unwrap().Layout()
+				app.Flush()
+				checkMaterial(false)
+				if cocoa.Msg(scrollID, "automaticallyAdjustsContentInsets")&255 == 0 {
+					t.Error("SetGlass(false) disabled automatic insets")
+				}
+				look.SetSidebarWidth(w, 320)
+				app.Flush()
+				checkMaterial(false)
+				look.SetSidebarVisible(w, false)
+				app.Flush()
+				look.SetSidebarVisible(w, true)
+				app.Flush()
+				checkMaterial(false)
+				var afterGlassOff cocoa.NSRect
+				cocoa.OSObjc_msgSend_stretOverload9(&afterGlassOff, scrollID, cocoa.OSSel_registerName("contentInsets"))
+				if afterGlassOff != beforeGlassOff {
+					t.Errorf("SetGlass(false) changed insets from %+v to %+v", beforeGlassOff, afterGlassOff)
+				}
+				look.SetGlass(sidebar, true)
+				w.Unwrap().Layout()
+				app.Flush()
+				checkMaterial(true)
 				closeX := func() float64 {
 					win := cocoa.Msg(view.Id, "window")
 					btn := cocoa.Msg(win, "standardWindowButton:", 0)

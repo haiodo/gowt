@@ -112,6 +112,7 @@ Both examples include enough rows to scroll and a toolbar button to hide or show
 `look.SetSidebarFullHeight(w, true)` opts into the full-height layout; call it before or after `SetSidebar`.
 The sidebar's native List, Table or Tree viewport must start at its top edge, without a preceding header or padding.
 The viewport extends under the toolbar; native content insets keep the first row below it initially, and scrolling moves rows behind its blurred header.
+`SetGlass(sidebar, false)` removes the sidebar backdrop and its scroll material without disabling the full-height layout or automatic content insets; restoring the backdrop also restores the scroll material.
 Pass `false` to restore the default floating sidebar. Windows and Linux keep their regular sidebar layout.
 In the full-height mode the window buttons move right by the 7-point glass inset the floating mode keeps at the window edge, so they keep their distance from the sidebar edge; `false` restores AppKit's layout.
 

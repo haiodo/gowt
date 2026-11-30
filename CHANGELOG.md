@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.16.6 (2026-12-01)
+
+- New: `look.SetTitleVisible(w, visible)` hides the native document title or look toolbar label without changing `Window.SetTitle`. The name remains in the Window menu and QA/accessibility, and later title updates keep it hidden.
+- New: `look.SetInspectorEdgeLineVisible(w, visible)` controls only the inspector's native full-height edge line, which is visible by default. It works before or after `SetInspector` and survives layouts, toolbar rebuilds, Show/Hide, resizing, sash drags and theme changes; the toolbar separator is unchanged.
+- Fixed: backdrop edge lines follow the current backdrop frame and no longer remain behind from an old replaced backdrop.
+- Fixed: `look.SetGlass(sidebar, false)` removes the full-height sidebar's header material and gradient while preserving automatic insets and scrolling under the toolbar. An enabled backdrop keeps its previous material.
+
 ## v0.16.5 (2026-11-29)
 
 - New: `look.SetInspectorContentFullHeight(w, on)` lets inspector content extend under the macOS title bar and toolbar, `look.TitleToolbarHeight(w)` reports the current strip height for inner padding, and `look.ToolbarItemWidth(w, id)` reads the live native item width, returning 0 until a frame is available or when the item does not exist. `examples/rex` and `examples/chatmock` use these public measurements without `internal/cocoa`.

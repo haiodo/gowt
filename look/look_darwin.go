@@ -237,7 +237,7 @@ func toolbarItems(items []ToolbarItem) []cocoa.ToolbarItem {
 	for i, it := range items {
 		ci[i] = cocoa.ToolbarItem{Label: it.Title, Symbol: it.Symbol, Space: it.Space, Click: it.OnClick,
 			Group: toolbarItems(it.Group), Nav: it.Nav, Sidebar: it.Sidebar, SidebarLead: it.SidebarLead,
-			Plain: it.Plain, SidebarEnd: it.SidebarEnd,
+			SidebarTrailing: it.SidebarTrailing, Plain: it.Plain, SidebarEnd: it.SidebarEnd,
 			Center: it.Center, Inspector: it.Inspector, Small: it.Small,
 			Search: it.OnSearch, ID: it.ID, Disabled: it.Enabled != nil && !it.Enabled.Peek()}
 		if it.Text != nil {

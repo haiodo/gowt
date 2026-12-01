@@ -30,6 +30,8 @@ type ToolbarItem struct {
 	// SidebarLead packs a Sidebar item at the leading edge of the sidebar zone, right after the window
 	// buttons, without the spacer before it.
 	SidebarLead bool
+	// SidebarTrailing places the item at the trailing edge inside the sidebar, including AppKit's padding.
+	SidebarTrailing bool
 	// Plain draws the item as a bare icon without the bordered capsule, also over the sidebar.
 	Plain bool
 	// SidebarEnd places the item just past the right edge of the sidebar, before the window title: a
@@ -75,6 +77,7 @@ type toolbarState struct {
 	collapsed   bool    // the sidebar is hidden (SetSidebarHidden): the spacers are out of the toolbar
 	spacer      uintptr // the spacer's view and width constraint, owned by the toolbar item
 	width       uintptr
+	spacerItem  uintptr
 	spacerWidth float64
 	end         uintptr // the spacer after the Sidebar items, the point the spacer width is fitted on
 	center      uintptr // the spacer before the Center items, fitted on the middle of the content column
@@ -98,8 +101,11 @@ var (
 
 func toolbarKey() uintptr { return sel("gowtToolbar") }
 
-// overSidebar reports whether it goes over the sidebar: a Sidebar item of a window with a sidebar.
-func (s *toolbarState) overSidebar(it ToolbarItem) bool { return s.sidebar && it.Sidebar && !it.Space }
+// overSidebar reports whether it goes over the sidebar: a Sidebar or SidebarTrailing item of a
+// window with a sidebar.
+func (s *toolbarState) overSidebar(it ToolbarItem) bool {
+	return s.sidebar && (it.Sidebar || it.SidebarTrailing) && !it.Space
+}
 
 // overSidebarEnd reports whether it follows the sidebar edge: a SidebarEnd item of a window with a
 // sidebar. Without a sidebar the item is an ordinary one, as its look.ToolbarItem comment says.
@@ -116,12 +122,21 @@ func (s *toolbarState) hasSidebarEnd() bool {
 	return false
 }
 
+func (s *toolbarState) hasSidebarTrailing() bool {
+	for _, it := range s.items {
+		if s.overSidebar(it) && it.SidebarTrailing {
+			return true
+		}
+	}
+	return false
+}
+
 // overInspector reports whether it goes after the inspector separator: an Inspector item of a window
 // with an inspector.
 func (s *toolbarState) overInspector(it ToolbarItem) bool { return s.split != 0 && it.Inspector }
 
 // ids lists the items in toolbar order. With a sidebar that is the SidebarLead items, the spacer, the
-// Sidebar items, a second spacer they end before, the SidebarEnd items just past the sidebar edge,
+// Sidebar and SidebarTrailing items, a second spacer they end before, the SidebarEnd items just past the sidebar edge,
 // then the rest: all navigational up to the title, so AppKit keeps the order. The Center items lead
 // the rest, followed by the fitted center spacer. With an inspector the Inspector items come last,
 // after the separator that tracks its divider.
@@ -339,7 +354,11 @@ func (s *toolbarState) item(target uintptr, id string) uintptr {
 		ti := msg(msg(class("NSToolbarItem"), "alloc"), "initWithItemIdentifier:", nsString(id))
 		if id == sidebarSpacerID && !s.hasSidebarEnd() {
 			// A decorative spacer may shrink below AppKit's default 44-point item viewer.
-			NewNSToolbarItemOverload1(int64(ti)).SetMinSize(NSSize{Width: 1, Height: 1})
+			item := NewNSToolbarItemOverload1(int64(ti))
+			item.SetMinSize(NSSize{Width: 1, Height: 1})
+			if s.hasSidebarTrailing() {
+				item.SetMaxSize(NSSize{Width: 10000, Height: 1})
+			}
 		}
 		v, width := newSpacer()
 		msg(ti, "setView:", v)
@@ -358,7 +377,7 @@ func (s *toolbarState) item(target uintptr, id string) uintptr {
 			msgF64(width, sel("setConstant:"), sidebarEndWidth)
 			s.end = v
 		default:
-			s.spacer, s.width, s.spacerWidth = v, width, -1
+			s.spacer, s.width, s.spacerItem, s.spacerWidth = v, width, ti, -1
 		}
 		return msg(ti, "autorelease")
 	}

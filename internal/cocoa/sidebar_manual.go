@@ -480,7 +480,7 @@ func SetSidebarHidden(view *NSView, hidden bool) {
 				msg(tb, "removeItemAtIndex:", uintptr(i))
 			}
 		}
-		s.spacer, s.width, s.end = 0, 0, 0
+		s.spacer, s.width, s.spacerItem, s.end = 0, 0, 0, 0
 		return
 	}
 	// The spacer goes in first: the end spacer's index in ids counts it.
@@ -517,12 +517,17 @@ func fitSpacer(w uintptr) {
 
 // fitSidebarSpacer sizes the spacer of the toolbar of w so that it ends spacerGap points past the
 // sidebar edge. Its own left edge is measured once it is in the window, before that taken as the
-// zoom button's right edge plus 8 points. With Sidebar items the spacer after them ends there
-// instead.
+// zoom button's right edge plus 8 points. With an external SidebarEnd item the spacer after the
+// Sidebar items ends there instead; otherwise the last visible sidebar item gets its native padding.
 func fitSidebarSpacer(w uintptr, s *toolbarState, edge float64) {
+	trailing := s.hasSidebarTrailing() && !s.hasSidebarEnd()
 	var x0 float64
 	if msg(s.spacer, "window") == w {
-		v := NewNSViewOverload1(int64(s.spacer))
+		view := s.spacer
+		if trailing {
+			view = msg(view, "superview")
+		}
+		v := NewNSViewOverload1(int64(view))
 		x0 = v.ConvertRect_toView_(v.Bounds(), nil).X
 	} else if b := msg(w, "standardWindowButton:", 2); b != 0 { // NSWindowZoomButton
 		v := NewNSViewOverload1(int64(b))
@@ -532,11 +537,22 @@ func fitSidebarSpacer(w uintptr, s *toolbarState, edge float64) {
 	width := edge + spacerGap - x0
 	if s.end != 0 {
 		if msg(s.spacer, "window") == w && msg(s.end, "window") == w {
-			// Both frames come from the same toolbar layout, also when the constraint changed since.
-			v := NewNSViewOverload1(int64(s.end))
-			r := v.ConvertRect_toView_(v.Bounds(), nil)
 			cur := NewNSViewOverload1(int64(s.spacer)).Bounds().Width
-			width = min(width, cur+edge+spacerGap-(r.X+r.Width))
+			fitted := false
+			if trailing {
+				cur = NewNSViewOverload1(int64(msg(s.spacer, "superview"))).Bounds().Width
+				fitted = s.fitTrailing(w, edge, cur, &width)
+			}
+			if !fitted {
+				// Both frames come from the same toolbar layout, also when the constraint changed since.
+				view := s.end
+				if trailing {
+					view = msg(view, "superview")
+				}
+				v := NewNSViewOverload1(int64(view))
+				r := v.ConvertRect_toView_(v.Bounds(), nil)
+				width = min(width, cur+edge+spacerGap-(r.X+r.Width))
+			}
 		} else {
 			width -= 40 * float64(s.overCount())
 		}
@@ -547,11 +563,37 @@ func fitSidebarSpacer(w uintptr, s *toolbarState, edge float64) {
 	}
 	s.spacerWidth = width
 	msgF64(s.width, sel("setConstant:"), width)
+	if trailing {
+		size := NSSize{Width: width, Height: 1}
+		item := NewNSToolbarItemOverload1(int64(s.spacerItem))
+		item.SetMinSize(size)
+		item.SetMaxSize(size)
+	}
 	// The items follow the new constraint only in the next layout pass: lay out here so a drag moves them now.
 	if tb := msg(w, "toolbar"); tb != 0 {
 		msg(tb, "validateVisibleItems")
 	}
 	msg(w, "layoutIfNeeded")
+}
+
+// fitTrailing sizes the first spacer so the last visible non-leading sidebar item ends spacerGap
+// points before the sidebar edge.
+func (s *toolbarState) fitTrailing(w uintptr, edge, cur float64, width *float64) bool {
+	last := -1
+	var rect NSRect
+	for i, r := range itemRects(w) {
+		if i >= len(s.items) || !s.overSidebar(s.items[i]) || s.items[i].SidebarLead {
+			continue
+		}
+		if i > last {
+			last, rect = i, r
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	*width = cur + edge - spacerGap - (rect.X + rect.Width)
+	return true
 }
 
 // minViewerWidth is the narrowest item viewer AppKit puts a toolbar item view in, even a 1-point

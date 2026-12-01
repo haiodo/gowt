@@ -174,12 +174,14 @@ func (b *toolbarBar) sideAdder() interface{ Add(...gowt.Option) } {
 func (b *toolbarBar) inspectorPane() *pane { return inspectorOf(b.w) }
 
 // barZones splits the items into the rows and zones of the bar: the sidebar row (over at the
-// leading edge, sideEnd at its end), the bar itself (lead navigational items, then the centered
-// ones, then the trailing ones), and the inspector strip. Without a sidebar or an inspector the
+// leading edge, SidebarTrailing and SidebarEnd items at its end), the bar itself (lead navigational
+// items, then the centered ones, then the trailing ones), and the inspector strip. Without a sidebar or an inspector the
 // respective items keep their places as ordinary trailing items.
 func barZones(items []ToolbarItem, hasSidebar, hasInspector bool) (over, sideEnd, lead, centered, trail, insp []ToolbarItem, spaced bool) {
 	for _, it := range items {
 		switch {
+		case it.SidebarTrailing && !it.Space && hasSidebar:
+			sideEnd = append(sideEnd, it)
 		case it.Sidebar && !it.Space && hasSidebar:
 			over = append(over, it)
 		case it.SidebarEnd && !it.Space && hasSidebar:
@@ -199,9 +201,9 @@ func barZones(items []ToolbarItem, hasSidebar, hasInspector bool) (over, sideEnd
 }
 
 // fill lays the items out as macOS does: Nav items, the window title, then the rest, and the Inspector
-// items in a strip of their own. The title takes the free width unless a Space item does. SidebarEnd
-// items end the row at the top of the sidebar; Center items sit centered in the bar, which spans the
-// content column.
+// items in a strip of their own. The title takes the free width unless a Space item does.
+// SidebarTrailing and SidebarEnd items end the row at the top of the sidebar; Center items sit
+// centered in the bar, which spans the content column.
 func (b *toolbarBar) fill() {
 	side := b.sideAdder()
 	over, sideEnd, lead, centered, trail, insp, spaced := barZones(b.items, side != nil, b.inspectorPane() != nil)
@@ -270,7 +272,7 @@ func (b *toolbarBar) fill() {
 	b.newOverflow(p, cells, &b.icons)
 	if len(over) > 0 || len(sideEnd) > 0 {
 		// The row goes first in the sidebar, with commands at the leading edge as in a navigation pane;
-		// a flexible space separates them from the SidebarEnd items at the row's end.
+		// a flexible space separates them from the SidebarTrailing and SidebarEnd items at the row's end.
 		n := len(over) + len(sideEnd) + 1
 		side.Add(gowt.Grid(n, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.GrowX(), gowt.Ref(&b.side)))
 		b.side.Unwrap().MoveAbove(nil)

@@ -39,32 +39,23 @@ func TestMain(m *testing.M) {
 	qatest.Main(m, bin)
 }
 
-func fittedSidebarMoreRight(width, itemWidth, slots int, plus bool) int {
-	inset := itemWidth/2 - 2
-	if slots == 3 && !plus {
-		inset = itemWidth/2 - 10
-	}
-	return max(92+(slots+2)*itemWidth, width-inset)
-}
-
 func TestSidebarToolbarSlotWidths(t *testing.T) {
 	for _, tc := range []struct {
 		width, viewer, slots int
-		plus                 bool
-		min, gap, right      int
+		min                  int
 	}{
-		{300, 36, 3, true, 200, 28, 272},
-		{300, 44, 2, false, 224, 32, 268},
-		{280, 36, 3, false, 200, 8, 272},
-		{280, 44, 2, false, 224, 12, 268},
-		{260, 36, 2, false, 200, 24, 236},
-		{260, 44, 1, false, 224, 36, 224},
-		{220, 36, 1, false, 200, 20, 200},
-		{220, 44, 1, false, 224, 0, 224},
-		{216, 36, 1, false, 200, 16, 200},
-		{216, 44, 1, false, 224, 0, 224},
-		{200, 36, 1, false, 200, 0, 200},
-		{200, 44, 1, false, 224, 0, 224},
+		{300, 36, 3, 204},
+		{300, 44, 2, 228},
+		{280, 36, 3, 204},
+		{280, 44, 2, 228},
+		{260, 36, 2, 204},
+		{260, 44, 1, 228},
+		{220, 36, 1, 204},
+		{220, 44, 1, 228},
+		{216, 36, 1, 204},
+		{216, 44, 1, 228},
+		{200, 36, 1, 204},
+		{200, 44, 1, 228},
 	} {
 		if got := sidebarMinWidth(tc.viewer); got != tc.min {
 			t.Errorf("viewer %d: minimum %d, want %d", tc.viewer, got, tc.min)
@@ -73,35 +64,16 @@ func TestSidebarToolbarSlotWidths(t *testing.T) {
 		if got := sidebarToolbarSlots(effective, tc.viewer); got != tc.slots {
 			t.Errorf("width %d viewer %d: slots %d, want %d", tc.width, tc.viewer, got, tc.slots)
 		}
-		if got := sidebarPlusFits(effective, tc.viewer); got != tc.plus {
-			t.Errorf("width %d viewer %d: plus %v, want %v", tc.width, tc.viewer, got, tc.plus)
-		}
-		if got := sidebarTrailingGap(tc.width, tc.viewer); got != tc.gap {
-			t.Errorf("width %d viewer %d: gap %d, want %d", tc.width, tc.viewer, got, tc.gap)
-		}
-		if right := effective - sidebarTrailingGap(tc.width, tc.viewer); right != tc.right {
-			t.Errorf("width %d viewer %d: More right %d, want %d", tc.width, tc.viewer, right, tc.right)
-		}
-		if right := effective - sidebarTrailingGap(tc.width, tc.viewer); right > effective+2 {
-			t.Errorf("width %d viewer %d: More right %d exceeds edge %d", tc.width, tc.viewer, right, effective)
-		}
 	}
-	for _, tc := range []struct {
-		width, slots, right int
-	}{
-		{220, 1, 224},
-		{216, 1, 224},
-		{260, 2, 268},
-		{280, 2, 268},
-		{300, 2, 280},
-	} {
-		if got := fittedSidebarMoreRight(tc.width, 44, tc.slots, false); got != tc.right {
-			t.Errorf("macOS 26 width %d slots %d: native right %d, want %d", tc.width, tc.slots, got, tc.right)
-		}
+	if got := sidebarToolbarSlots(204, 36); got != 1 {
+		t.Errorf("sash minimum keeps %d slots, want More", got)
 	}
-	for _, tc := range []struct{ viewer, initial int }{{36, 264}, {44, 268}} {
+	for _, tc := range []struct{ viewer, initial int }{{36, 276}, {44, 316}} {
 		if got := sidebarInitialWidth(tc.viewer); got != tc.initial {
 			t.Errorf("viewer %d: initial width %d, want %d", tc.viewer, got, tc.initial)
+		}
+		if got := sidebarToolbarSlots(tc.initial, tc.viewer); got != 3 {
+			t.Errorf("viewer %d: initial slots %d, want 3", tc.viewer, got)
 		}
 	}
 	if got := sidebarToolbarSlots(33, 36); got != 0 {
@@ -117,8 +89,13 @@ func TestSidebarStates(t *testing.T) {
 	app := qatest.App(t)
 	app.Settle()
 	expanded := app.Shot("rex-expanded")
-	if !app.Find(qa.Text("~Show Activity")).Exists() {
-		t.Fatalf("the expanded toolbar has no Activity item")
+	for _, id := range []string{"toolbar-eye", "toolbar-command", "toolbar-plus"} {
+		if !app.Find(qa.ID(id)).Exists() {
+			t.Errorf("the expanded toolbar has no %s", id)
+		}
+	}
+	if app.Find(qa.ID("more")).Exists() {
+		t.Error("the expanded toolbar shows More without overflow")
 	}
 
 	divider := 0
@@ -133,6 +110,18 @@ func TestSidebarStates(t *testing.T) {
 	app.Settle()
 	app.Shot("rex-width-min")
 	checkToolbar(t, app, 200, &divider)
+	app.State("sidebar-width", "width", 220)
+	app.Settle()
+	checkToolbar(t, app, 220, &divider)
+	app.Find(qa.ID("more")).Click()
+	app.Settle()
+	for _, title := range []string{"Activity", "Commands", "New Session"} {
+		if !app.Find(qa.Text(title)).Exists() {
+			t.Errorf("the More popup has no %s", title)
+		}
+	}
+	app.Shot("rex-more-popup")
+	app.Key("Esc")
 
 	app.State("sidebar-width", "width", 260)
 	app.Settle()
@@ -166,6 +155,69 @@ func TestSidebarStates(t *testing.T) {
 	t.Logf("shots: %s, %s, %s", expanded, mid, collapsed)
 }
 
+func TestSidebarHideShowRestoresToolbar(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1 to open windows")
+	}
+	app := qatest.App(t)
+	divider := 0
+	for _, width := range []int{300, 260, 220} {
+		app.State("sidebar-width", "width", width)
+		app.Settle()
+		checkToolbar(t, app, width, &divider)
+	}
+	before := map[string][4]int{}
+	for _, id := range []string{"toggle-sidebar", "toolbar-eye", "toolbar-command", "toolbar-plus", "more"} {
+		if e := app.Find(qa.ID(id)); e.Exists() {
+			before[id] = e.Node().Bounds
+		}
+	}
+	app.Shot("rex-hide-show-before")
+	for cycle := 1; cycle <= 3; cycle++ {
+		if cycle == 1 {
+			app.State("appearance", "mode", "dark")
+			app.Settle()
+		}
+		app.State("toggle-sidebar")
+		if cycle == 1 {
+			time.Sleep(40 * time.Millisecond)
+		} else {
+			time.Sleep(350 * time.Millisecond)
+			app.Settle()
+		}
+		app.State("toggle-sidebar")
+		time.Sleep(350 * time.Millisecond)
+		app.Settle()
+		if cycle == 1 {
+			app.State("appearance", "mode", "light")
+			app.Settle()
+		}
+		app.Shot(fmt.Sprintf("rex-hide-show-after-%d", cycle))
+		checkToolbar(t, app, 220, &divider)
+		if cycle == 1 {
+			app.State("sidebar-width", "width", 300)
+			app.Settle()
+			checkToolbar(t, app, 300, &divider)
+			app.Shot("rex-hide-show-wide")
+			app.State("sidebar-width", "width", 220)
+			app.Settle()
+			checkToolbar(t, app, 220, &divider)
+		}
+		for id, want := range before {
+			e := app.Find(qa.ID(id))
+			if !e.Exists() {
+				t.Errorf("Hide -> Show cycle %d lost %s at width 220", cycle, id)
+				continue
+			}
+			if got := e.Node().Bounds; got != want {
+				t.Errorf("Hide -> Show cycle %d moved %s from %v to %v", cycle, id, want, got)
+			}
+		}
+	}
+	app.State("appearance", "mode", "system")
+	app.Settle()
+}
+
 func checkToolbar(t *testing.T, app *qatest.Client, width int, divider *int) {
 	t.Helper()
 	edge := app.Find(qa.ID("rex-content")).Node().Bounds[0]
@@ -193,12 +245,7 @@ func checkToolbar(t *testing.T, app *qatest.Client, width int, divider *int) {
 		want = []string{"toggle-sidebar"}
 		switch slots {
 		case 3:
-			want = append(want, "toolbar-eye", "toolbar-command")
-			if sidebarPlusFits(actualWidth, viewer) {
-				want = append(want, "toolbar-plus")
-			} else {
-				want = append(want, "more")
-			}
+			want = append(want, "toolbar-eye", "toolbar-command", "toolbar-plus")
 		case 2:
 			want = append(want, "toolbar-eye", "more")
 		case 1:
@@ -221,18 +268,32 @@ func checkToolbar(t *testing.T, app *qatest.Client, width int, divider *int) {
 	if runtime.GOOS != "darwin" {
 		return
 	}
-	viewer := app.Find(qa.ID("toggle-sidebar")).Node().Bounds[2]
-	wantGap := sidebarTrailingGap(actualWidth, viewer)
-	last := 0
-	for _, id := range want {
-		if id == "toggle-sidebar" {
-			continue
-		}
-		b := app.Find(qa.ID(id)).Node().Bounds
-		last = max(last, b[0]+b[2])
+	hide := app.Find(qa.ID("toggle-sidebar")).Node().Bounds
+	if hide[0] < 0 || hide[2] <= 0 || hide[0]+hide[2] > edge {
+		t.Errorf("width %d: Hide is clipped at %v, sidebar edge %d", width, hide, edge)
 	}
-	if last != 0 && edge-last != wantGap {
-		t.Errorf("width %d: the toolbar cluster ends %d points from the sidebar edge, want %d", width, edge-last, wantGap)
+	lastRight := 0
+	for i, id := range want {
+		b := app.Find(qa.ID(id)).Node().Bounds
+		if b[0] < 0 || b[2] <= 0 || b[3] <= 0 || b[0]+b[2] > edge+2 {
+			t.Errorf("width %d: %s is clipped at %v, sidebar edge %d", width, id, b, edge)
+		}
+		if i > 0 {
+			previous := app.Find(qa.ID(want[i-1])).Node().Bounds
+			if b[0] < previous[0]+previous[2] {
+				t.Errorf("width %d: %s at %v crosses %s at %v", width, id, b, want[i-1], previous)
+			}
+		}
+		if id != "toggle-sidebar" {
+			lastRight = b[0] + b[2]
+		}
+	}
+	if lastRight != 0 {
+		t.Logf("toolbar width %d: sidebar %d, trailing right %d, gap %d", width, actualWidth, lastRight, edge-lastRight)
+		wantGap := 4
+		if gap := edge - lastRight; gap < wantGap-1 || gap > wantGap+1 {
+			t.Errorf("width %d: trailing item ends %d points from the sidebar edge, want native padding %d", width, gap, wantGap)
+		}
 	}
 }
 
@@ -310,6 +371,44 @@ func sendSash(t *testing.T, app *qatest.Client, event int32, x int) sashState {
 	return state
 }
 
+func TestSidebarDragToEdgeKeepsMore(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1 to open windows")
+	}
+	app := qatest.App(t)
+	app.Settle()
+	sendSash(t, app, swt.MouseDown, 0)
+	state := sendSash(t, app, swt.Selection, 0)
+	sendSash(t, app, swt.MouseUp, 0)
+	app.Settle()
+	raw := app.State("sidebar-metrics")
+	width := 0
+	if err := json.Unmarshal(raw, &width); err != nil {
+		t.Fatal(err)
+	}
+	viewer := app.Find(qa.ID("toggle-sidebar")).Node().Bounds[2]
+	t.Logf("after drag: sash %d, sidebar width %d, viewer %d", state.X, width, viewer)
+	if width < 200 {
+		t.Fatalf("sidebar width %d is below the drag minimum 200", width)
+	}
+	more := app.Find(qa.ID("more"))
+	if more.Exists() {
+		t.Logf("More node: %+v", more.Node())
+	} else {
+		t.Errorf("drag to the edge lost More at sidebar width %d", width)
+	}
+	divider := 0
+	checkToolbar(t, app, width, &divider)
+	app.Shot("rex-drag-to-edge")
+	sendSash(t, app, swt.MouseDown, 0)
+	state = sendSash(t, app, swt.Selection, 210)
+	sendSash(t, app, swt.MouseUp, 210)
+	app.Settle()
+	t.Logf("drag back: sash %d, More %v", state.X, app.Find(qa.ID("more")).Node().Bounds)
+	checkToolbar(t, app, 205, &divider)
+	app.Shot("rex-drag-back-from-edge")
+}
+
 // TestSidebarDragTitle delivers the same MouseDown, Selection and MouseUp events as a sidebar sash.
 // While visible, the title stays at the card edge and therefore follows every drag step in that frame;
 // releasing the button changes neither its inset nor its screen position.
@@ -328,6 +427,8 @@ func TestSidebarDragTitle(t *testing.T) {
 	for _, step := range []struct{ delta, move int }{{-20, -20}, {-40, -20}} {
 		delta := step.delta
 		last = sendSash(t, app, swt.Selection, down.X+delta)
+		divider := 0
+		checkToolbar(t, app, last.X, &divider)
 		card := tabX()
 		title := card + 6 + last.Inset
 		t.Logf("drag %d: sash %d, card %d, inset %d, title %d", delta, last.X, card, last.Inset, title)

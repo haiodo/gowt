@@ -1304,6 +1304,7 @@ gowt/look ToolbarItem.Plain field bool
 gowt/look ToolbarItem.Sidebar field bool
 gowt/look ToolbarItem.SidebarEnd field bool
 gowt/look ToolbarItem.SidebarLead field bool
+gowt/look ToolbarItem.SidebarTrailing field bool
 gowt/look ToolbarItem.Small field bool
 gowt/look ToolbarItem.Space field bool
 gowt/look ToolbarItem.Symbol field string

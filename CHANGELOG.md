@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: `look.ToolbarItem.SidebarTrailing` places actions at the padded trailing edge inside a sidebar on macOS and in the trailing sidebar row on Windows and Linux, independently of `Sidebar` and without changing the external `SidebarEnd` zone. `examples/rex` uses it for its adaptive actions.
+
 ## v0.16.6 (2026-12-01)
 
 - New: `look.SetTitleVisible(w, visible)` hides the native document title or look toolbar label without changing `Window.SetTitle`. The name remains in the Window menu and QA/accessibility, and later title updates keep it hidden.

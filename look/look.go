@@ -204,6 +204,9 @@ type ToolbarItem struct {
 	// buttons, instead of ending at the sidebar edge. When any Sidebar item of the toolbar has it, the
 	// Sidebar cluster starts at the leading edge.
 	SidebarLead bool
+	// SidebarTrailing places the item at the trailing edge inside the sidebar of a SetSidebar window,
+	// including the toolkit's padding. It does not require Sidebar. Without SetSidebar it is an ordinary item.
+	SidebarTrailing bool
 	// Plain draws the item as a bare icon without the bordered capsule, also over the sidebar.
 	Plain bool
 	// SidebarEnd places the item just past the right edge of the sidebar, before the window title: a

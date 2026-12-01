@@ -68,6 +68,7 @@ func TestBarSymbolsRender(t *testing.T) {
 func TestBarZones(t *testing.T) {
 	items := []ToolbarItem{
 		{Title: "open", Sidebar: true},
+		{Title: "new", SidebarTrailing: true},
 		{Title: "collapse", SidebarEnd: true},
 		{Title: "back", Nav: true},
 		{Title: "zoom", Center: true},
@@ -80,7 +81,7 @@ func TestBarZones(t *testing.T) {
 	if len(over) != 1 || over[0].Title != "open" {
 		t.Errorf("sidebar leading %v", over)
 	}
-	if len(sideEnd) != 1 || sideEnd[0].Title != "collapse" {
+	if len(sideEnd) != 2 || sideEnd[0].Title != "new" || sideEnd[1].Title != "collapse" {
 		t.Errorf("sidebar trailing %v", sideEnd)
 	}
 	if len(lead) != 1 || lead[0].Title != "back" {
@@ -97,7 +98,7 @@ func TestBarZones(t *testing.T) {
 	}
 	// Without the panes the pinned items are ordinary trailing ones.
 	_, sideEnd, _, centered, trail, insp, _ = barZones(items, false, false)
-	if len(sideEnd) != 0 || len(centered) != 1 || len(insp) != 0 || len(trail) != 6 {
+	if len(sideEnd) != 0 || len(centered) != 1 || len(insp) != 0 || len(trail) != 7 {
 		t.Errorf("no panes: sideEnd %v centered %v trail %v insp %v", sideEnd, centered, trail, insp)
 	}
 	// SidebarLead keeps a Sidebar item in the leading over-sidebar row on Windows and Linux.

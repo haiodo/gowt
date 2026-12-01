@@ -24,13 +24,13 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	tab := newSessionTab(app)
 	chrome := &rexChrome{w: w, more: more, tab: tab, variant: -1, initialWidth: sidebarInitialWidth(sidebarItemWidth(w))}
 	var split *gowt.SplitView
+	look.SetSidebarMinWidth(w, gowt.Scaled(200))
 	// The toolbar must exist before TitleToolbarHeight measures the strip it takes.
 	chrome.update()
 	topInset := look.TitleToolbarHeight(w)
 	var sidebar, content *gowt.Panel
 	w.Add(rexSidebar(app, topInset, &sidebar, openSettings), rexContent(app, w, &content, openSettings, tab, &split))
 	look.SetSidebar(w, sidebar, content, chrome.initialWidth)
-	look.SetSidebarMinWidth(w, gowt.Scaled(200))
 	look.SetContentFullHeight(w, true)
 	chrome.update()
 	tab.expanded = look.SidebarWidth(w)
@@ -138,10 +138,6 @@ func (c *rexChrome) update() {
 		slots = sidebarToolbarSlots(width, itemWidth)
 	}
 	variant := slots
-	plusFits := slots == 3 && sidebarPlusFits(width, itemWidth)
-	if slots == 3 && !plusFits {
-		variant = 4 // three items fit, but New Session folds into More
-	}
 	if variant == c.variant {
 		return
 	}
@@ -150,21 +146,17 @@ func (c *rexChrome) update() {
 		{Title: "Hide Sidebar", Symbol: "sidebar.left", Sidebar: true, SidebarLead: true, Plain: true, Small: true,
 			ID: "toggle-sidebar", OnClick: c.toggle},
 	}
-	eye := look.ToolbarItem{Title: "Show Activity ⌘.", Symbol: "eye", Sidebar: true, Plain: true, Small: true,
+	eye := look.ToolbarItem{Title: "Show Activity ⌘.", Symbol: "eye", SidebarTrailing: true, Plain: true, Small: true,
 		ID: "toolbar-eye", OnClick: func() {}}
-	command := look.ToolbarItem{Title: "Commands", Symbol: "command", Sidebar: true, Plain: true, Small: true,
+	command := look.ToolbarItem{Title: "Commands", Symbol: "command", SidebarTrailing: true, Plain: true, Small: true,
 		ID: "toolbar-command", OnClick: func() {}}
-	plus := look.ToolbarItem{Title: "New Session", Symbol: "plus", Sidebar: true, Plain: true, Small: true,
+	plus := look.ToolbarItem{Title: "New Session", Symbol: "plus", SidebarTrailing: true, Plain: true, Small: true,
 		ID: "toolbar-plus", OnClick: func() {}}
-	more := look.ToolbarItem{Title: "More", Symbol: "ellipsis", Sidebar: true, Plain: true, Small: true,
+	more := look.ToolbarItem{Title: "More", Symbol: "ellipsis", SidebarTrailing: true, Plain: true, Small: true,
 		ID: "more", OnClick: c.more.Show}
 	switch slots {
 	case 3:
-		if plusFits {
-			items = append(items, eye, command, plus)
-		} else {
-			items = append(items, eye, command, more)
-		}
+		items = append(items, eye, command, plus)
 	case 2:
 		items = append(items, eye, more)
 	case 1:
@@ -182,32 +174,24 @@ func sidebarItemWidth(w *gowt.Window) int {
 }
 
 func sidebarInitialWidth(itemWidth int) int {
-	return max(gowt.Scaled(264), sidebarMoreRight(itemWidth, 2))
+	return max(gowt.Scaled(264), sidebarRequiredWidth(itemWidth, 3))
 }
 
-// sidebarMinWidth is the native minimum with one More item: the leading item and two item viewers.
-func sidebarMinWidth(itemWidth int) int { return 92 + 3*itemWidth }
+// sidebarRequiredWidth leaves room for the leading item, two item viewers, the visible actions and
+// the native trailing padding.
+func sidebarRequiredWidth(itemWidth, actions int) int {
+	return 92 + (actions+2)*itemWidth + 4
+}
 
-// sidebarMoreRight is AppKit's last viewer edge with the collapsible first spacer: the leading item
-// starts at 92, then the spacer and every visible item take one viewer each.
-func sidebarMoreRight(itemWidth, slots int) int { return 92 + (slots+2)*itemWidth }
+func sidebarMinWidth(itemWidth int) int { return sidebarRequiredWidth(itemWidth, 1) }
 
 func sidebarToolbarSlots(width, itemWidth int) int {
 	for n := 3; n > 0; n-- {
-		if sidebarMoreRight(itemWidth, n) <= width+2 {
+		if sidebarRequiredWidth(itemWidth, n) <= width+2 {
 			return n
 		}
 	}
 	return 0
-}
-
-func sidebarPlusFits(width, itemWidth int) bool {
-	return width >= 288 && sidebarToolbarSlots(width, itemWidth) == 3 && sidebarMoreRight(itemWidth, 3) <= width+2
-}
-
-func sidebarTrailingGap(width, itemWidth int) int {
-	width = max(width, sidebarMinWidth(itemWidth))
-	return width - sidebarMoreRight(itemWidth, sidebarToolbarSlots(width, itemWidth))
 }
 
 func rexSidebar(app *gowt.App, topInset int, ref **gowt.Panel, openSettings func()) gowt.Option {

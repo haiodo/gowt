@@ -545,6 +545,27 @@ func TestToolbarZonesOrder(t *testing.T) {
 	if got := order(&toolbarState{items: items, sidebar: true, collapsed: true}); got != want {
 		t.Errorf("sidebar hidden: %s, want %s", got, want)
 	}
+	trailing := []ToolbarItem{
+		{Label: "hide", Sidebar: true, SidebarLead: true},
+		{Label: "add", SidebarTrailing: true},
+		{Label: "more", SidebarTrailing: true},
+		{Label: "collapse", SidebarEnd: true},
+	}
+	want = "gowt.item.0 gowt.sidebar gowt.item.1 gowt.item.2 gowt.sidebar.end gowt.item.3"
+	if got := order(&toolbarState{items: trailing, sidebar: true}); got != want {
+		t.Errorf("trailing inside sidebar: %s, want %s", got, want)
+	}
+	if got := (&toolbarState{items: trailing, sidebar: true}).overCount(); got != 3 {
+		t.Errorf("sidebar item count %d, want 3", got)
+	}
+	want = "gowt.item.0 gowt.item.1 gowt.item.2 gowt.item.3"
+	if got := order(&toolbarState{items: trailing}); got != want {
+		t.Errorf("trailing without sidebar: %s, want %s", got, want)
+	}
+	want = "gowt.sidebar gowt.item.0 gowt.item.1 gowt.sidebar.end"
+	if got := order(&toolbarState{items: trailing[1:3], sidebar: true}); got != want {
+		t.Errorf("trailing without a leading item: %s, want %s", got, want)
+	}
 	plain := []ToolbarItem{{Label: "a"}, {Label: "b"}}
 	want = "gowt.item.0 gowt.item.1"
 	if got := order(&toolbarState{items: plain}); got != want {

@@ -75,7 +75,13 @@ func TestToolbarSidebarTrailing(t *testing.T) {
 				all := []string{"trail-eye", "trail-command", "trail-plus"}
 				check("wide", all)
 				capture("trailing-wide-light")
-				look.SetSidebarWidth(w, 300)
+				hide := node("wide", "trail-hide").Bounds
+				// AppKit keeps at least a 44-point item viewer around the adjustable spacer.
+				narrowWidth := hide[0] + hide[2] + 44 + 4
+				for _, id := range all {
+					narrowWidth += node("wide", id).Bounds[2]
+				}
+				look.SetSidebarWidth(w, max(300, narrowWidth))
 				app.After(700*time.Millisecond, func() {
 					check("narrow", all)
 					capture("trailing-narrow-light")

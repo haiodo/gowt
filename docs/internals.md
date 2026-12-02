@@ -61,6 +61,7 @@ make test-swt     # translated SWT tests against tests/expected[_<os>].txt (SWTT
 make test-jface   # the same for JFace, tests/expected_jface[_<os>].txt
 make snap-check   # ControlExample tab snapshots against tests/snapshots[_<os>]
 make check-gui    # GOWT_GUI_TEST=1 go test of every package with such tests (opens windows; CI runs it in the Linux stand)
+make check-gui-toolbar   # full look and examples/rex GUI packages; repeat with make check-gui-toolbar GUI_COUNT=5
 make api-check    # exported API of swt per OS, and the facade against tooling/apidump/facade-api.txt
 make xcheck       # platform-neutral packages build for every OS and import no platform package
 make examples-check   # go vet of examples/<topic> for darwin, windows and linux

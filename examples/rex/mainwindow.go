@@ -163,6 +163,11 @@ func (c *rexChrome) update() {
 		items = append(items, more)
 	}
 	look.SetToolbar(c.w, items...)
+	if c.variant != variant {
+		// A resize callback installed a newer variant, but this native call still finished last.
+		c.variant = -1
+		c.update()
+	}
 }
 
 // sidebarItemWidth uses the current native measurement, with 36 points as the pre-layout estimate.

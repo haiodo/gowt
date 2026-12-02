@@ -540,7 +540,6 @@ func fitSidebarSpacer(w uintptr, s *toolbarState, edge float64) {
 			cur := NewNSViewOverload1(int64(s.spacer)).Bounds().Width
 			fitted := false
 			if trailing {
-				cur = NewNSViewOverload1(int64(msg(s.spacer, "superview"))).Bounds().Width
 				fitted = s.fitTrailing(w, edge, cur, &width)
 			}
 			if !fitted {

@@ -29,7 +29,7 @@ Window, Panel, base widgets, options), `layout.go`, `widgets_common.go`, `widget
 
 | Family | API |
 |---|---|
-| Lists | `Combo`, `List`, `Table` (+`Column`, `TableRow`), `Tree` (+`Node`). Index-based `OnSelect(func(index int))`, `OnActivate`; tree callbacks get `*Node`. |
+| Lists | `Combo`, `List`, `Table` (+`Column`, `TableRow`), `VirtualTable(count, fill)` (lazy indexed row materialization, `SetRowCount`, `Refresh`; unlike `Rows`, no eager fill, rx state, keys or diffing), `Tree` (+`Node`). Index-based `OnSelect(func(index int))`, `OnActivate`; tree callbacks get `*Node`. |
 | Containers | `Group`, `Tabs` (TabFolder) and `CTabs` (CTabFolder, `OnClose` veto) with `Tab(title, ...)` children (`Closable()` on a CTabs tab), `Pages` (a composite with a StackLayout, children are pages: `Show(i)`, `Current()`), `Split` (SashForm), `Scroll` (ScrolledComposite: children in its content, fitted), `Sash` (bare), `ToolBar`+`ToolItem`, `CoolBar` (children are bands), `Section` (children are rows) |
 | Ranges | `Scale`, `Slider`, `Spinner`, `Number` (`float64`, see "Inspector fields"), `Progress`, `DateTime` (`time.Time`), `Link` (`OnClick(func(href string))`) |
 | Graphics | `Canvas(onPaint func(*GC))`, `GC` (colors, line width, font, Line/Rect/Oval/Fill*, Text, TextSize, Image), `Image`, `RGB` |

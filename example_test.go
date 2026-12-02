@@ -156,6 +156,16 @@ func ExampleTable() {
 	})
 }
 
+// VirtualTable materializes only the rows the native table requests.
+func ExampleVirtualTable() {
+	_ = gowt.Run(func(app *gowt.App) {
+		w := app.Window("Rows", gowt.VirtualTable(1_000_000, func(row *gowt.TableRow, index int) {
+			row.SetTextAt(0, fmt.Sprintf("Row %d", index))
+		}, gowt.Grow(), gowt.Init(func(t *gowt.TableView) { t.Column("Name", 200) })))
+		w.Show()
+	})
+}
+
 // The paint callback draws the whole area; call Redraw after the model changes.
 func ExampleCanvas() {
 	_ = gowt.Run(func(app *gowt.App) {

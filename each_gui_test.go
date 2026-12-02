@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/haiodo/gowt/rx"
+	"github.com/haiodo/gowt/swt"
 )
 
 type proc struct {
@@ -73,6 +74,34 @@ func TestRowsTable(t *testing.T) {
 		rx.Flush()
 		if tb.Len() != 0 {
 			t.Errorf("%d rows after an empty list", tb.Len())
+		}
+	})
+}
+
+func TestVirtualTable(t *testing.T) {
+	guiRun(t, func(app *App, w *Window) {
+		prefix, filled := "row", 0
+		tb := put[*TableView](w, VirtualTable(1_000_000, func(r *TableRow, i int) {
+			filled++
+			r.SetTextAt(0, fmt.Sprintf("%s %d", prefix, i))
+		}, Size(300, 100), Init(func(t *TableView) { t.Column("Name", 200) })))
+		if tb.Unwrap().GetStyle()&swt.VIRTUAL == 0 || tb.Len() != 1_000_000 {
+			t.Fatalf("style=%x rows=%d", tb.Unwrap().GetStyle(), tb.Len())
+		}
+		if filled >= 1_000_000 {
+			t.Fatalf("fill called for all %d rows", filled)
+		}
+		if got := tb.RowAt(999_999).TextAt(0); got != "row 999999" {
+			t.Fatalf("far row %q", got)
+		}
+		prefix = "updated"
+		tb.Refresh()
+		if got := tb.RowAt(999_999).TextAt(0); got != "updated 999999" {
+			t.Errorf("refreshed row %q", got)
+		}
+		tb.SetRowCount(42)
+		if tb.Len() != 42 {
+			t.Errorf("rows=%d after SetRowCount", tb.Len())
 		}
 	})
 }

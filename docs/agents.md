@@ -199,6 +199,8 @@ gowt.List(nil, gowt.Items(names))                  // *rx.State[[]string]; also 
 
 The binding owns the rows: no `Row`, `Remove` or `Clear` by hand on that widget. `kidsOf(d dir) []dir` returns a node's children (nil for a flat tree); `fill` runs after them, and `created` is false when only the element changed. A key that moves among its siblings gets its row made again (fill runs, selection and expansion are kept). Columns go in `Init`; `Rows` fills after it whatever the order of the options.
 
+`VirtualTable(count, fill, opts...)` is the index-based alternative to `Rows` for large data: `fill(row, index)` runs only when the native table materializes that row, not for every element up front. Change the data source, then call `table.Refresh()` to refill materialized rows; `table.SetRowCount(n)` changes the count. Unlike `Rows`, it needs no rx state or keys and does no diffing. Columns still go in `Init`, whatever the option order.
+
 ## Leaving the facade
 
 `Unwrap()` returns the swt object for what the facade lacks (drawing into an image, key events of one widget). Before writing `Unwrap()`, check this page and `go doc`: mouse events on `Canvas`, cell clicks on `Table`/`Tree`, the common methods above, `Relayout`, `Batch`, `SetMinSize`, `Shortcut`, `Window.OnKey`, `Rows`/`Nodes`/`Items`, `GC.SetFont`, `Font.Scale`, `App.SystemFont`, `Adaptive`, `Indent`, `App.Flush`, `TrimHead` and `look.DragsWindow` exist already. The packages `jface` and `browser` are the SWT port for porting Java code; new screens do not use them.

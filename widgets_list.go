@@ -1,6 +1,8 @@
 package gowt
 
 import (
+	"fmt"
+
 	"github.com/haiodo/gowt/internal/jrt"
 	"github.com/haiodo/gowt/swt"
 )
@@ -140,6 +142,52 @@ func Table(opts ...Option) Option {
 		fluentTable(t)
 		return &TableView{base: base{&t.Control}, t: t}
 	})
+}
+
+// VirtualTable creates a table of count rows, calling fill with the row index only when a row is
+// materialized. SetRowCount changes the count; Refresh invalidates materialized rows so fill runs again.
+// Options: Check, MultiSelect, NoBorder, Selected, OnSelect, OnActivate, OnCellClick.
+func VirtualTable(count int, fill func(row *TableRow, index int), opts ...Option) Option {
+	opts = append(opts[:len(opts):len(opts)], lateHook(func(w Widget) error {
+		w.(*TableView).t.SetItemCount(int32(count))
+		contentChanged(w.control())
+		return nil
+	}))
+	return leaf("Table", sCheck|sMultiSelect|sNoBorder, opts, func(p *swt.Composite) Widget {
+		t := swt.NewTable(p, resolve(swt.VIRTUAL|swt.V_SCROLL|swt.H_SCROLL|swt.FULL_SELECTION|swt.BORDER, opts))
+		scrollOverlay(t)
+		t.SetHeaderVisible(true)
+		t.SetLinesVisible(true)
+		fluentTable(t)
+		t.AddListener(swt.SetData, listenerFunc(func(e *swt.Event) {
+			if e.Item == nil {
+				return
+			}
+			if it, ok := e.Item.Impl().(*swt.TableItem); ok {
+				fill(&TableRow{it}, int(e.Index))
+			}
+		}))
+		return &TableView{base: base{&t.Control}, t: t}
+	})
+}
+
+// SetRowCount changes the row count of a VirtualTable.
+func (t *TableView) SetRowCount(count int) {
+	if t.t.GetStyle()&swt.VIRTUAL == 0 {
+		reportOn(t.t, fmt.Errorf("gowt: SetRowCount applies only to VirtualTable"))
+		return
+	}
+	t.t.SetItemCount(int32(count))
+	contentChanged(&t.t.Control)
+}
+
+// Refresh invalidates all materialized VirtualTable rows, so they are filled again on the next access or redraw.
+func (t *TableView) Refresh() {
+	if t.t.GetStyle()&swt.VIRTUAL == 0 {
+		reportOn(t.t, fmt.Errorf("gowt: Refresh applies only to VirtualTable"))
+		return
+	}
+	t.t.ClearAll()
 }
 
 // ShowHeader shows or hides the column headers.

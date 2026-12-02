@@ -55,16 +55,18 @@ func TestMaterialCaret(t *testing.T) {
 							gowt.Init(func(t *gowt.StyledTextView) { t.SetText("func main() {}") }))))))
 			look.SetMaterial(pane, true)
 			w.Show()
-			capture := func(name string) {
-				trace("capture " + name + " before")
-				if e := shot.WindowPNG(shotHandle(w), filepath.Join(dir, name+".png")); e != nil {
-					errs = append(errs, e)
-				}
-				trace("capture " + name + " returned")
+			capture := func(name string, then func()) {
+				waitForRealFocus(t, app, w, text.Unwrap(), text.Focus, func() {
+					trace("capture " + name + " before")
+					if e := shot.WindowPNG(shotHandle(w), filepath.Join(dir, name+".png")); e != nil {
+						errs = append(errs, e)
+					}
+					trace("capture " + name + " returned")
+					then()
+				})
 			}
 			app.After(500*time.Millisecond, func() {
-				w.Unwrap().ForceActive()
-				app.Async(func() {
+				waitForRealFocus(t, app, w, text.Unwrap(), text.Focus, func() {
 					st := text.Unwrap()
 					focused = st.IsFocusControl()
 					st.SetCaretOffset(st.GetCharCount())
@@ -76,24 +78,26 @@ func TestMaterialCaret(t *testing.T) {
 					caret.SetVisible(false)
 					app.After(300*time.Millisecond, func() {
 						trace("hidden caret callback entered")
-						capture("caret-off")
-						trace("caret.SetVisible(true) before")
-						caret.SetVisible(true)
-						trace("caret.SetVisible(true) after")
-						var next func(i int)
-						next = func(i int) {
-							capture(fmt.Sprintf("caret-on%d", i))
-							if i == shown-1 {
-								trace("final capture complete; close before")
-								w.Close()
-								trace("close after")
-								return
+						capture("caret-off", func() {
+							trace("caret.SetVisible(true) before")
+							caret.SetVisible(true)
+							trace("caret.SetVisible(true) after")
+							var next func(i int)
+							next = func(i int) {
+								capture(fmt.Sprintf("caret-on%d", i), func() {
+									if i == shown-1 {
+										trace("final capture complete; close before")
+										w.Close()
+										trace("close after")
+										return
+									}
+									app.After(100*time.Millisecond, func() { next(i + 1) })
+									trace("next capture scheduled")
+								})
 							}
-							app.After(100*time.Millisecond, func() { next(i + 1) })
-							trace("next capture scheduled")
-						}
-						app.After(50*time.Millisecond, func() { next(0) })
-						trace("first visible capture scheduled; callback returning")
+							app.After(50*time.Millisecond, func() { next(0) })
+							trace("first visible capture scheduled; callback returning")
+						})
 					})
 				})
 			})

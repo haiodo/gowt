@@ -166,6 +166,10 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 		app.Settle()
 		checkToolbar(t, app, width, &divider)
 	}
+	settledWidth := 0
+	if err := json.Unmarshal(app.State("sidebar-metrics"), &settledWidth); err != nil {
+		t.Fatal(err)
+	}
 	before := map[string][4]int{}
 	for _, id := range []string{"toggle-sidebar", "toolbar-eye", "toolbar-command", "toolbar-plus", "more"} {
 		if e := app.Find(qa.ID(id)); e.Exists() {
@@ -194,7 +198,7 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 			if err := json.Unmarshal(app.State("sidebar-metrics"), &width); err != nil {
 				t.Fatal(err)
 			}
-			return width, width == 220
+			return width, width == settledWidth
 		})
 		app.Settle()
 		if cycle == 1 {

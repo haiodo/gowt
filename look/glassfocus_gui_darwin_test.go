@@ -49,24 +49,25 @@ func TestGlassFocusRing(t *testing.T) {
 			w.Show()
 			other.Focus()
 			app.After(300*time.Millisecond, func() {
-				w.Unwrap().ForceActive()
-				app.Async(func() {
+				waitForRealFocus(t, app, w, other.Unwrap(), other.Focus, func() {
 					scale = cocoa.BackingScale(w.Unwrap().View)
 					start = readBorder(capsule.Unwrap().View)
 					text.Focus()
-					focused = readBorder(capsule.Unwrap().View)
-					w.SetSize(800, 400)
-					app.After(200*time.Millisecond, func() {
-						w.Unwrap().ForceActive()
-						app.Async(func() {
-							text.Focus()
-							resized = readBorder(capsule.Unwrap().View)
-							w.Unwrap().SetDarkThemePreferred(true)
-							w.Unwrap().GetDisplay().SendEvent(swt.Settings, nil)
-							dark = readBorder(capsule.Unwrap().View)
-							other.Focus()
-							blurred = readBorder(capsule.Unwrap().View)
-							w.Close()
+					waitForRealFocus(t, app, w, text.Unwrap(), text.Focus, func() {
+						focused = readBorder(capsule.Unwrap().View)
+						w.SetSize(800, 400)
+						app.After(200*time.Millisecond, func() {
+							waitForRealFocus(t, app, w, text.Unwrap(), text.Focus, func() {
+								resized = readBorder(capsule.Unwrap().View)
+								w.Unwrap().SetDarkThemePreferred(true)
+								w.Unwrap().GetDisplay().SendEvent(swt.Settings, nil)
+								dark = readBorder(capsule.Unwrap().View)
+								other.Focus()
+								waitForRealFocus(t, app, w, other.Unwrap(), other.Focus, func() {
+									blurred = readBorder(capsule.Unwrap().View)
+									w.Close()
+								})
+							})
 						})
 					})
 				})

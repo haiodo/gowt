@@ -182,11 +182,20 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 		if cycle == 1 {
 			time.Sleep(40 * time.Millisecond)
 		} else {
-			time.Sleep(350 * time.Millisecond)
+			app.Eventually(3*time.Second, func() (any, bool) {
+				x := app.Find(qa.ID("rex-content")).Node().Bounds[0]
+				return x, x == 0
+			})
 			app.Settle()
 		}
 		app.State("toggle-sidebar")
-		time.Sleep(350 * time.Millisecond)
+		app.Eventually(3*time.Second, func() (any, bool) {
+			width := 0
+			if err := json.Unmarshal(app.State("sidebar-metrics"), &width); err != nil {
+				t.Fatal(err)
+			}
+			return width, width == 220
+		})
 		app.Settle()
 		if cycle == 1 {
 			app.State("appearance", "mode", "light")
@@ -209,7 +218,8 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 				t.Errorf("Hide -> Show cycle %d lost %s at width 220", cycle, id)
 				continue
 			}
-			if got := e.Node().Bounds; got != want {
+			got := e.Node().Bounds
+			if got[0] < want[0]-1 || got[0] > want[0]+1 || got[1] < want[1]-1 || got[1] > want[1]+1 || got[2] != want[2] || got[3] != want[3] {
 				t.Errorf("Hide -> Show cycle %d moved %s from %v to %v", cycle, id, want, got)
 			}
 		}

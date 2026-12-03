@@ -28,7 +28,7 @@ build() { # <goos> <goarch> <dir> [ext]
 	local d=$OUT/bin/$3
 	mkdir -p "$d"
 	for a in "${apps[@]}"; do
-		GOOS=$1 GOARCH=$2 go build -o "$d/$a${4:-}" "./examples/apps/$a" || return 1
+		GOOS=$1 GOARCH=$2 go build -tags gowtsnap -o "$d/$a${4:-}" "./examples/apps/$a" || return 1
 	done
 }
 

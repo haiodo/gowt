@@ -280,7 +280,8 @@ func (r *runner) webviewSuite() SuiteResult {
 	return r.goTestSuite("webview", 10*time.Minute, "./webview")
 }
 
-// demos are built and run with GOWT_SNAP, which writes the first window as a PNG and exits.
+// demos are built with -tags gowtsnap and run with GOWT_SNAP, which writes the first window
+// as a PNG and exits.
 var demos = []string{"gowtdemo", "backdropdemo", "themecheck"}
 
 func (r *runner) snapshotSuite() SuiteResult {
@@ -293,7 +294,7 @@ func (r *runner) snapshotSuite() SuiteResult {
 			break
 		}
 		tool := r.exe(d)
-		if c := r.exec(10*time.Minute, "snap-"+d+"-build.log", nil, "go", "build", "-o", tool, "./cmd/"+d); c.exit != 0 || c.err != nil {
+		if c := r.exec(10*time.Minute, "snap-"+d+"-build.log", nil, "go", "build", "-tags", "gowtsnap", "-o", tool, "./cmd/"+d); c.exit != 0 || c.err != nil {
 			s.Status, s.Failures = "fail", append(s.Failures, Failure{Test: d, Reason: "build failed, see logs/snap-" + d + "-build.log"})
 			continue
 		}

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Changed: `GOWT_SNAP` only works in a `-tags gowtsnap` build, so a released app never writes a PNG and quits. The screenshot tools in `tooling/` pass the tag.
+- Fixed: `golang.org/x/net` moves from a 2021 pseudo-version to `v0.63.0`, which clears two advisories the old version carried. `golang.org/x/sys v0.50.0` and `golang.org/x/text v0.44.0` come with it.
+- New: `make race`, `make fuzz` and `make vuln` run the race detector, the QA protocol fuzzers and `govulncheck`; CI runs the first two in a `robust` job and the third in a `vuln` job.
 
 ## v0.16.7 (2026-12-03)
 

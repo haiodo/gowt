@@ -21,7 +21,7 @@ gowt is Eclipse SWT translated from Java to Go by a translator in this repositor
 | `internal/webkit/` | WebKitGTK 4.1 bindings for linux, generated from the GIR files by `tooling/webkitgen` |
 | `internal/jrt/` | The subset of the Java runtime the translated code uses |
 | `internal/junit/` | JUnit 5 shim for the translated tests |
-| `internal/shot/`, `internal/snapcmp/` | Window capture (macOS, Windows, Linux; also behind `GOWT_SNAP`); PNG comparison for snapshots |
+| `internal/shot/`, `internal/snapcmp/` | Window capture (macOS, Windows, Linux; the capture itself is behind the `gowtsnap` build tag and `GOWT_SNAP`); PNG comparison for snapshots |
 | `webview/` | Hand-written system web view (WKWebView, WebKitGTK 4.1, WebView2) |
 | `browser/` | SWT's `Browser`, translated, with `webview` as the engine (`webbrowser_manual.go`) |
 | `jface/` | A slice of JFace (layout and widget factories), translated from `eclipse.platform.ui`; one source for every OS |
@@ -66,6 +66,9 @@ make api-check    # exported API of swt per OS, and the facade against tooling/a
 make xcheck       # platform-neutral packages build for every OS and import no platform package
 make examples-check   # go vet of examples/<topic> for darwin, windows and linux
 make consumer-check   # a module outside the repository builds for the three OSes
+make race         # go test -race of every package; needs cgo, which the Makefile otherwise exports as 0
+make fuzz         # 20 s each on the qa argument and request decoders (qa/fuzz_test.go)
+make vuln         # govulncheck of the module, run at @latest so it stays out of go.mod
 make release      # stripped binaries into bin/release/ with a size per binary
 make app          # macOS .app bundles of demos, ad-hoc signed
 ```

@@ -15,8 +15,10 @@ permissions:
 env:
   CGO_ENABLED: "0"
 
-# Three workers: Linux runs every Linux and repository-wide gate; Windows and macOS each run their
+# Five workers: Linux runs every Linux and repository-wide gate; Windows and macOS each run their
 # native build, unit and GUI checks. Gates within a worker share checkout, toolchain and Docker image.
+# The race detector is Linux-only: a race is a Go-level bug, the same on every OS, so the other two
+# would only triple its time.
 jobs:
   native:
     name: ${{ matrix.os }}
@@ -296,3 +298,33 @@ jobs:
       - name: Return cache ownership
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" ~/.cache/gowt-gocache ~/.cache/gowt-gomod
+
+  # make race sets CGO_ENABLED=1 for its own command: the Makefile exports 0, and the race detector's
+  # runtime needs cgo. gcc comes with the runner image.
+  robust:
+    name: robust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Race detector
+        run: make race
+      - name: Fuzz the qa protocol
+        run: make fuzz
+
+  vuln:
+    name: vuln
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: govulncheck
+        run: make vuln

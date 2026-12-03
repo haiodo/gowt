@@ -32,19 +32,19 @@ shoot() { # <png name> <executable> [args...]
 
 if [ "${ONLY:-}" != apps ]; then
 for e in $(ls examples | grep -vx -e controlexample -e catalog -e apps); do
-	go build -o "$bin/$e$ext" "./examples/$e" || { fail=1; continue; }
+	go build -tags gowtsnap -o "$bin/$e$ext" "./examples/$e" || { fail=1; continue; }
 	# The snapshot waits for a web view to finish loading by itself; the glass of theme only shows in a window server capture.
 	GOWT_SNAP_SCREEN=$([ "$e" = theme ] && echo 1 || echo 0) shoot "example-$e-$label.png" "$(pwd)/$bin/$e$ext"
 done
 
-go build -o "$bin/catalog$ext" ./examples/catalog || exit 1
+go build -tags gowtsnap -o "$bin/catalog$ext" ./examples/catalog || exit 1
 for w in $(sed -n 's/^	{"\([a-z]*\)", .*/\1/p' examples/catalog/main.go); do
 	shoot "$w-$label.png" "$(pwd)/$bin/catalog$ext" "$w"
 done
 fi
 
 for a in $(ls examples/apps | grep -vx internal); do
-	go build -o "$bin/app-$a$ext" "./examples/apps/$a" || { fail=1; continue; }
+	go build -tags gowtsnap -o "$bin/app-$a$ext" "./examples/apps/$a" || { fail=1; continue; }
 	GOWT_APPEARANCE=light GOWT_SNAP_DELAY=1500 GOWT_SNAP_SCREEN=1 shoot "app-$a-$label.png" "$(pwd)/$bin/app-$a$ext"
 done
 exit $fail

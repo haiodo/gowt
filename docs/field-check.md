@@ -37,7 +37,7 @@ The run is not timed on a real machine yet; the SWT suite is the long part (abou
 | `gui` | `GOWT_GUI_TEST=1 go test` of the facade, `look`, `icons` and `swt` packages. |
 | `qa` | The QA driver tests (`qa/qatest`) and `examples/qa`. They build a fixture app with `-tags gowtqa` and drive it; on macOS and Windows its windows open without taking the focus ([qa.md](qa.md)). |
 | `webview` | The web view test (`./webview`). |
-| `snapshots` | Three demo programs (`cmd/gowtdemo`, `cmd/backdropdemo`, `cmd/themecheck`) each open one window for a few seconds and save it as a PNG (`GOWT_SNAP`, [screenshots.md](screenshots.md)). |
+| `snapshots` | Three demo programs (`cmd/gowtdemo`, `cmd/backdropdemo`, `cmd/themecheck`) are built with `-tags gowtsnap`; each opens one window for a few seconds and saves it as a PNG (`GOWT_SNAP`, [screenshots.md](screenshots.md)). |
 
 While it runs, do not use the mouse and keyboard and do not close the windows: a click on a test window can fail a test.
 

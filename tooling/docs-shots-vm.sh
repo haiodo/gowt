@@ -29,14 +29,14 @@ trap 'tooling/vm-scale.sh "$label" "$prevscale" >/dev/null' EXIT
 
 jobs=() # "<png stem> <program> [catalog widget]"
 for e in $(ls examples | grep -vx -e controlexample -e catalog -e apps); do
-	GOOS=$goos GOARCH=arm64 go build -o "$bin/$e$ext" "./examples/$e" || exit 1
+	GOOS=$goos GOARCH=arm64 go build -tags gowtsnap -o "$bin/$e$ext" "./examples/$e" || exit 1
 	jobs+=("example-$e $e")
 done
-GOOS=$goos GOARCH=arm64 go build -o "$bin/catalog$ext" ./examples/catalog || exit 1
+GOOS=$goos GOARCH=arm64 go build -tags gowtsnap -o "$bin/catalog$ext" ./examples/catalog || exit 1
 for w in $(sed -n 's/^	{"\([a-z]*\)", .*/\1/p' examples/catalog/main.go); do jobs+=("$w catalog $w"); done
 # examples/apps: app-<name>, light appearance, opened at kit.SnapWidth x kit.SnapHeight (examples/apps/internal/kit).
 for a in $(ls examples/apps | grep -vx internal); do
-	GOOS=$goos GOARCH=arm64 go build -o "$bin/app-$a$ext" "./examples/apps/$a" || exit 1
+	GOOS=$goos GOARCH=arm64 go build -tags gowtsnap -o "$bin/app-$a$ext" "./examples/apps/$a" || exit 1
 	jobs+=("app-$a app-$a")
 done
 [ "${ONLY:-}" = apps ] && ONLY=$(printf 'app-%s ' $(ls examples/apps | grep -vx internal))

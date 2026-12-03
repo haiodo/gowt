@@ -16,7 +16,7 @@ BIN  := bin
 
 .DEFAULT_GOAL := help
 
-.PHONY: shot-sizes check-gui check-gui-toolbar check-gui-list docs-counts map-check docs-shots docs-shots-apps vm-docs-shots-windows vm-docs-shots-linux win-docs-shots linux-docs-shots gen-check webkit-gen test-webview-linux consumer-check app jfacetest test-jface test-jface-update gtk-gen winmanifest win-build win-testkit win-probe win-hello win-swttest win-swttest-update win-snap-check win-snap-update all gen build release release-sizes-update vet test check xcheck examples-check api-check qa-check licence-check clean test-swt test-swt-update snap-check snap-update run-% app-monitor help $(CMDS)
+.PHONY: shot-sizes check-gui check-gui-toolbar check-gui-list docs-counts map-check docs-shots docs-shots-apps vm-docs-shots-windows vm-docs-shots-linux win-docs-shots linux-docs-shots gen-check webkit-gen test-webview-linux consumer-check app jfacetest test-jface test-jface-update gtk-gen winmanifest win-build win-testkit win-probe win-hello win-swttest win-swttest-update win-snap-check win-snap-update all gen build release release-sizes-update vet test check xcheck examples-check api-check qa-check licence-check race fuzz vuln clean test-swt test-swt-update snap-check snap-update run-% app-monitor help $(CMDS)
 
 # Plain make lists the targets; a rule with "## text" gets that text in the list.
 help:
@@ -123,6 +123,21 @@ api-check: ## exported API against the golden files
 # The QA server is in a -tags gowtqa build and in no other; qa/qatest links no toolkit (tooling/qa-check.sh).
 qa-check: ## the QA server only in -tags gowtqa builds
 	bash tooling/qa-check.sh
+
+# The race detector needs cgo, which the export above turns off; the build itself needs none of it.
+race: ## go test -race of every package, needs cgo and gcc
+	CGO_ENABLED=1 go test -race -count=1 -timeout 30m ./...
+
+# Corpus lives in $GOCACHE/fuzz and grows with testdata/fuzz, so the time here is the only fixed part.
+fuzz: ## 20s of fuzzing on the qa protocol decoders
+	go test -run '^$$' -fuzz '^FuzzNewArgs$$' -fuzztime 20s ./qa
+	go test -run '^$$' -tags gowtqa -fuzz '^FuzzRequestDecode$$' -fuzztime 20s ./qa
+
+# @latest on purpose: govulncheck is a tool, not a dependency of the module, and the advisory database
+# it reads is remote anyway; a pin here would only age. Keep it out of go.mod/go.sum.
+# A stdlib finding means the local Go predates the fix (net/http, http2: go1.27.2/go1.27.4); update Go.
+vuln: ## govulncheck the module against the vulnerability database
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 # Translated SWT JUnit tests on the main thread (cmd/swttest), gated by tests/expected.txt: fails on a
 # regression or an undescribed failure. SWTTEST_FLAGS e.g. -run GC (the gate then checks only those).

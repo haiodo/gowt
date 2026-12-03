@@ -783,6 +783,7 @@ gowt TableView.OnActivate(f func(index int))
 gowt TableView.OnCellClick(f func(TableClick))
 gowt TableView.OnDispose(f func())
 gowt TableView.OnSelect(f func(index int))
+gowt TableView.Refresh()
 gowt TableView.Remove(i int)
 gowt TableView.Row(cells ...string) *TableRow
 gowt TableView.RowAt(i int) *TableRow
@@ -794,6 +795,7 @@ gowt TableView.SetFont(f Font)
 gowt TableView.SetForeground(c Paint)
 gowt TableView.SetHeight(h int)
 gowt TableView.SetMaxHeight(h int)
+gowt TableView.SetRowCount(count int)
 gowt TableView.SetSize(width int, height int)
 gowt TableView.SetSort(col *Column, dir SortDir)
 gowt TableView.SetTooltip(s string)
@@ -1188,6 +1190,7 @@ gowt func Typeface(f Font) Option
 gowt func VBox(opts ...Option) Option
 gowt func Value[T string | int | float64 | time.Time](v T) Option
 gowt func Vertical() Option
+gowt func VirtualTable(count int, fill func(row *TableRow, index int), opts ...Option) Option
 gowt func Watch[T any](w Widget, r github.com/haiodo/gowt/rx.Reader[T], apply func(T))
 gowt func Wrap() Option
 gowt type Adaptive struct

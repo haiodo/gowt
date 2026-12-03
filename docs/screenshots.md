@@ -14,10 +14,13 @@ Any program built on `gowt.Run` honours two environment variables:
 | `GOWT_SNAP_DELAY=<ms>` | that wait, default 800. With a web view in the program the capture also waits until its last navigation has finished (plus 2 s for the first paint), at most 30 s more. A gfx view in the window must also have presented a frame after that wait, with no tile queued, for at most 3 s more. On macOS the tiles of a gfx view are drawn into the capture from the compositor's images (not with `GOWT_SNAP_SCREEN=1`, which has them from the window server) |
 
 ```sh
-GOWT_SNAP=/tmp/hello.png go run ./examples/hello
+GOWT_SNAP=/tmp/hello.png go run -tags gowtsnap ./examples/hello
 ```
 
-Without `GOWT_SNAP` nothing changes; there is no API to call. `Run` returns an error if the program has no window or the capture fails.
+Only a program built with `-tags gowtsnap` can be captured: without the tag `GOWT_SNAP` does nothing. The capture
+itself (`snap.go`) leaves such a binary; the settle hooks it waits on (`internal/shot` calls from `Window.Show` and from
+a web view navigation) stay in every build. Without `GOWT_SNAP` nothing changes; there is no API to call. `Run` returns
+an error if the program has no window or the capture fails.
 
 How the window is read per OS (`internal/shot`):
 

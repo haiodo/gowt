@@ -165,7 +165,7 @@ func TestGfxSnapHasScene(t *testing.T) {
 		if runtime.GOOS == "windows" {
 			bin += ".exe"
 		}
-		if b, err := exec.Command("go", "build", "-o", bin, "./testdata/app").CombinedOutput(); err != nil {
+		if b, err := exec.Command("go", "build", "-tags", "gowtsnap", "-o", bin, "./testdata/app").CombinedOutput(); err != nil {
 			t.Fatalf("build: %v\n%s", err, b)
 		}
 	}

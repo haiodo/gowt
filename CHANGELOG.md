@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## v0.16.7 (2026-12-03)
+
 - New: `look.ToolbarItem.SidebarTrailing` places actions at the padded trailing edge inside a sidebar on macOS and in the trailing sidebar row on Windows and Linux, independently of `Sidebar` and without changing the external `SidebarEnd` zone. `examples/rex` uses it for its adaptive actions.
+- New: `gowt.VirtualTable(count, fill, opts...)` builds a table that fills a row only when the native table materializes it, so it needs no rx state, keys or diffing; `TableView.SetRowCount(n)` changes the count and `TableView.Refresh()` invalidates materialized rows so `fill` runs again. Columns still go in `Init`.
 
 ## v0.16.6 (2026-12-01)
 

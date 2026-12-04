@@ -177,9 +177,21 @@ func disposeCurrent() {
 	}
 }
 
+// postBlockedReason is why a test that posts synthetic events is skipped on macOS.
+const postBlockedReason = "no permission to post synthetic events: allow the terminal in System Settings > Privacy & Security > Accessibility"
+
+// postsEvents lists the tests that post key events and so cannot pass without the Accessibility permission.
+var postsEvents = map[string]bool{
+	"Test_org_eclipse_swt_widgets_Text.test_backspaceAndDelete":      true,
+	"Test_org_eclipse_swt_custom_StyledText.test_backspaceAndDelete": true,
+}
+
 // runTest runs @BeforeEach, the test and @AfterEach on a fresh instance, each step recovered.
 func runTest(c *junit.Class, t junit.Test, name string) result {
 	begin := time.Now()
+	if !canPostEvents() && postsEvents[name] {
+		return result{"SKIP", postBlockedReason, 0}
+	}
 	if t.Skip != "" {
 		return result{"SKIP", t.Skip, 0}
 	}

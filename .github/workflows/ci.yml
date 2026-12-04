@@ -311,8 +311,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      # The race run covers every package, and some of those tests open windows: without a display
+      # GTK dies in gtk_init_check. xvfb-run gives the whole run a virtual one.
+      - name: Install Xvfb
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Race detector
-        run: make race
+        run: xvfb-run -a make race
       - name: Fuzz the qa protocol
         run: make fuzz
 

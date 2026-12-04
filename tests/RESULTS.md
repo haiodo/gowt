@@ -139,11 +139,12 @@ The tests now get past their JDK needs (`Path`/`Files`/`@TempDir`, `Optional` as
 
 ### Rendering, not diagnosed (1)
 
-TextLayout `bug568740_multilineTextStyle` (line 825): an image drawn through an `ImageGcDrawer` with `setAntialias(OFF)`
-has no pure `COLOR_BLUE` pixel in the first line's border range (the test needs an exact RGB match). The image holds ~730
-distinct colors and the border/strikeout/underline pixels are blended or shifted (`[26 26 255]`, `[225 13 13]`, ...).
-Zoom is 100. Hypotheses, not verified: the bitmap context ignores `setShouldAntialias(false)`, or a color-space
-conversion between `NSColor.colorWithDeviceRed` and the image's bitmap rep.
+TextLayout `bug568740_multilineTextStyle` (line 825): at device zoom 200 the 1px border/underline/strikeout strokes render
+into a 2x backing rep, and `Image.getImageData()` down-samples that rep to 100%
+(`swt/graphics_image_createrepfromsourceandapplyflag_darwin.go:364`), so the exact-RGB pixel search finds no pure colour
+by construction. Real SWT/macOS fails this test identically on the same machine and passes it with `-Dswt.autoScale=100`;
+win32/gtk paint these styles by hand and return the exact colours. A colour-space conversion is ruled out: the fills come
+out as exact `{0,0,255}`/`{0,255,0}`/`{255,0,0}`.
 
 ## Fixed in TSK-051 (33 tests: 55 -> 22 failures, counted by primary cause)
 

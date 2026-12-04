@@ -27,3 +27,6 @@ Agent limits:
 - Run at most 2 agents at the same time, including agents resumed from an earlier session.
 - Subagents must not spawn other agents.
 - The coordinator must not start new tasks while all slots are busy.
+- Start a full suite (`make test-swt`, `make test-swt-update`, `make test-jface`, GUI test targets,
+  `examples-check`) only when the user asked for it in this turn: the run owns the desktop session
+  and blocks their work. A single test with `-run` is fine.

@@ -156,13 +156,13 @@ SWT's own JUnit tests, translated to Go and run per OS by `make test-swt` agains
 
 | OS | pass | fail | skip |
 |---|---|---|---|
-| macOS | 3818 | 4 (+3 flaky) | 69 |
+| macOS | 3846 | 2 (+3 flaky) | 47 |
 | Windows (`expected_windows.txt`, recorded under Wine) | 3728 | 70 (61 Browser tests, 9 others) (+7 flaky) | 89 |
 | Windows 11 arm64 VM (`expected_windows_vm.txt`) | 3799 | 0 (+6 flaky) | 89 |
 | Linux (Docker, Xvfb) | 3839 | 3 (+1 flaky) | 58 |
 | Linux desktop (`expected_linux_desktop.txt`, Ubuntu 26.04 GNOME, Wayland) | 3836 | 4 (+1 flaky) | 60 |
 
-3894 tests in all. The two rows from real machines are gate files recorded from two identical full runs: Windows 11 arm64 in a UTM virtual machine and Ubuntu 26.04.1 arm64 with GNOME on Wayland in a UTM virtual machine with a GPU.
+3898 tests in all. The two rows from real machines are gate files recorded from two identical full runs: Windows 11 arm64 in a UTM virtual machine and Ubuntu 26.04.1 arm64 with GNOME on Wayland in a UTM virtual machine with a GPU.
 
 JFace tests: 86 pass on macOS, 85 pass and 1 fail on Linux and Windows. Counts are the `pass`, `fail`, `flaky` and `skip` lines of the expected files; every non-pass line carries a reason. The facade itself has `go test` examples and an API stability gate (`make api-check`).
 

@@ -634,7 +634,7 @@ pass	Test_org_eclipse_swt_custom_StyledText.test_addWordMovementListener_invokeA
 pass	Test_org_eclipse_swt_custom_StyledText.test_addWordMovementListener_passingNullThrowsException
 pass	Test_org_eclipse_swt_custom_StyledText.test_appendLjava_lang_String
 pass	Test_org_eclipse_swt_custom_StyledText.test_arrowDownKeepsPositionAfterNewLine
-fail	Test_org_eclipse_swt_custom_StyledText.test_backspaceAndDelete	Display.post returns false for the key event, as in Text.test_backspaceAndDelete; not diagnosed
+skip	Test_org_eclipse_swt_custom_StyledText.test_backspaceAndDelete	no permission to post synthetic events: allow the terminal in System Settings > Privacy & Security > Accessibility
 pass	Test_org_eclipse_swt_custom_StyledText.test_bug1610_fixedLineHeightWithChangingToSmallerFont_noException
 pass	Test_org_eclipse_swt_custom_StyledText.test_bug2162_transparentStyle
 skip	Test_org_eclipse_swt_custom_StyledText.test_bug551335_lostStyles	Assumption failed: Bug 536588 prevents test to work on Mac
@@ -871,53 +871,57 @@ pass	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_internalClone
 pass	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_isSupportedType
 skip	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_javaToNative	@DisabledOnOs: remote.getMyTypeContents doesn't work properly on macOS, this is probably a test only issue on macOS
-skip	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_nativeToJava	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_ByteArrayTransfer.test_nativeToJava
 pass	Test_org_eclipse_swt_dnd_Clipboard.test_AfterNewDisplay_LocalSetContents
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_AfterNewDisplay_RemoteGetContents	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_AfterNewDisplay_RemoteGetContents
 pass	Test_org_eclipse_swt_dnd_Clipboard.test_AfterNewDisplay_TextCopy
 pass	Test_org_eclipse_swt_dnd_Clipboard.test_LocalClipboard[1]
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_Remote[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_getAvailableTypeNames[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_getAvailableTypes[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_getContentsAsync[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_Remote[1]
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_getAvailableTypeNames[1]
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_getAvailableTypes[1]
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_getContentsAsync[1]
 skip	Test_org_eclipse_swt_dnd_Clipboard.test_getContentsBothClipboards	Assumption failed: 
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_getContents[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_getContents[1]
 skip	Test_org_eclipse_swt_dnd_Clipboard.test_setContentsBothClipboards	Assumption failed: 
-skip	Test_org_eclipse_swt_dnd_Clipboard.test_setContents[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_Clipboard.test_setContents[1]
+pass	Test_org_eclipse_swt_dnd_ClipboardPeer.test_LocalSetPeerGet
+pass	Test_org_eclipse_swt_dnd_ClipboardPeer.test_OwnershipChange
+pass	Test_org_eclipse_swt_dnd_ClipboardPeer.test_PeerClear
+pass	Test_org_eclipse_swt_dnd_ClipboardPeer.test_PeerSetLocalGet
 pass	Test_org_eclipse_swt_dnd_FileTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_FileTransfer.test_internalClone
 pass	Test_org_eclipse_swt_dnd_FileTransfer.test_isSupportedType
-skip	Test_org_eclipse_swt_dnd_FileTransfer.test_javaToNative	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_FileTransfer.test_javaToNative
 skip	Test_org_eclipse_swt_dnd_FileTransfer.test_nativeToJava	@DisabledOnOs: AWT's DataFlavor.javaFileListFlavor used to test this method is not quite compatible with FileTransfer on Windows or macOS.  Or the implementation of remote.setFileListContents is incorrect.  On Windows DataFlavor.javaFileListFlavor does manipulate the contents of the strings by replacing long versions of folder names with 8.3 versions, so a different test method is needed to make this test stable
 pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_internalClone
 pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_isSupportedType
-skip	Test_org_eclipse_swt_dnd_HTMLTransfer.test_javaToNative	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[2]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[3]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[4]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_javaToNative
+pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[1]
+pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[2]
+pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[3]
+pass	Test_org_eclipse_swt_dnd_HTMLTransfer.test_nativeToJava[4]
 pass	Test_org_eclipse_swt_dnd_ImageTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_ImageTransfer.test_internalClone
 pass	Test_org_eclipse_swt_dnd_ImageTransfer.test_isSupportedType
-skip	Test_org_eclipse_swt_dnd_ImageTransfer.test_javaToNative	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_ImageTransfer.test_nativeToJava	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_ImageTransfer.test_javaToNative
+pass	Test_org_eclipse_swt_dnd_ImageTransfer.test_nativeToJava
 pass	Test_org_eclipse_swt_dnd_RTFTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_RTFTransfer.test_internalClone
 pass	Test_org_eclipse_swt_dnd_RTFTransfer.test_isSupportedType
-skip	Test_org_eclipse_swt_dnd_RTFTransfer.test_javaToNative	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_RTFTransfer.test_nativeToJava	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_RTFTransfer.test_javaToNative
+pass	Test_org_eclipse_swt_dnd_RTFTransfer.test_nativeToJava
 pass	Test_org_eclipse_swt_dnd_TextTransfer.test_Validate
 pass	Test_org_eclipse_swt_dnd_TextTransfer.test_internalClone[1]
 pass	Test_org_eclipse_swt_dnd_TextTransfer.test_internalClone[2]
 pass	Test_org_eclipse_swt_dnd_TextTransfer.test_internalClone[3]
 pass	Test_org_eclipse_swt_dnd_TextTransfer.test_isSupportedType
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[2]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[3]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[1]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[2]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
-skip	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[3]	Assumption failed: no remote clipboard peer: the Swing/RMI process of the SWT tests is not ported
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[1]
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[2]
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_javaToNative[3]
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[1]
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[2]
+pass	Test_org_eclipse_swt_dnd_TextTransfer.test_nativeToJava[3]
 skip	Test_org_eclipse_swt_dnd_URLTransfer.test_Validate	@DisabledOnOs: URLTransfer doesn't seem to work properly on mac, perhaps this is a side effect of mac's version using a deprecated transfer type. See https://github.com/eclipse-platform/eclipse.platform.swt/pull/2669
 skip	Test_org_eclipse_swt_dnd_URLTransfer.test_internalClone	@DisabledOnOs: URLTransfer doesn't seem to work properly on mac, perhaps this is a side effect of mac's version using a deprecated transfer type. See https://github.com/eclipse-platform/eclipse.platform.swt/pull/2669
 skip	Test_org_eclipse_swt_dnd_URLTransfer.test_isSupportedType	@DisabledOnOs: URLTransfer doesn't seem to work properly on mac, perhaps this is a side effect of mac's version using a deprecated transfer type. See https://github.com/eclipse-platform/eclipse.platform.swt/pull/2669
@@ -1243,7 +1247,7 @@ pass	Test_org_eclipse_swt_graphics_Region.test_subtractLorg_eclipse_swt_graphics
 pass	Test_org_eclipse_swt_graphics_Region.test_toString
 pass	Test_org_eclipse_swt_graphics_TextLayout.test_Bug579335_win32_StyledText_LongLine
 pass	Test_org_eclipse_swt_graphics_TextLayout.test_bug23406_longLines
-fail	Test_org_eclipse_swt_graphics_TextLayout.test_bug568740_multilineTextStyle	pixel search of the drawn multi-line TextStyle (border/underline/strikeout colours) finds nothing; cause not diagnosed
+fail	Test_org_eclipse_swt_graphics_TextLayout.test_bug568740_multilineTextStyle	retina device zoom 200: 1px border/underline/strikeout strokes render into a 2x backing rep and Image.getImageData() down-samples them, so the exact-RGB pixel search finds no pure colour; real SWT/macOS fails this test identically and passes it with -Dswt.autoScale=100
 pass	Test_org_eclipse_swt_graphics_TextLayout.test_getAlignment
 pass	Test_org_eclipse_swt_graphics_TextLayout.test_getLevel
 pass	Test_org_eclipse_swt_graphics_TextLayout.test_getLineBounds
@@ -3541,7 +3545,7 @@ pass	Test_org_eclipse_swt_widgets_Text.test_addSelectionListenerWidgetSelectedAd
 pass	Test_org_eclipse_swt_widgets_Text.test_addTraverseListenerLorg_eclipse_swt_events_TraverseListener
 pass	Test_org_eclipse_swt_widgets_Text.test_addVerifyListenerLorg_eclipse_swt_events_VerifyListener
 pass	Test_org_eclipse_swt_widgets_Text.test_appendLjava_lang_String
-fail	Test_org_eclipse_swt_widgets_Text.test_backspaceAndDelete	Display.post returns false for the key event; not diagnosed
+skip	Test_org_eclipse_swt_widgets_Text.test_backspaceAndDelete	no permission to post synthetic events: allow the terminal in System Settings > Privacy & Security > Accessibility
 pass	Test_org_eclipse_swt_widgets_Text.test_clearSelection
 pass	Test_org_eclipse_swt_widgets_Text.test_computeSizeII
 pass	Test_org_eclipse_swt_widgets_Text.test_computeSizeIIZ

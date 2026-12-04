@@ -266,6 +266,9 @@ public class Manual {
 			Map.entry(COCOA_PKG + "NSURL#fileURLWithPath(" + COCOA_PKG + "NSString" + ")", "NSURLFileURLWithPath"),
 			Map.entry(COCOA_PKG + "UTType#typeWithFilenameExtension(" + COCOA_PKG + "NSString" + ")", "UTTypeTypeWithFilenameExtension"),
 			Map.entry(COCOA_PKG + "NSWorkspace#isFilePackageAtPath(" + COCOA_PKG + "NSString" + ")", "IsFilePackageAtPath"),
+			// macOS 27 NSComboBoxCell keeps the pre-removeAllItems selection; the hand-written one deselects first
+			// (internal/cocoa/nscombobox_manual.go).
+			Map.entry(COCOA_PKG + "NSComboBox#removeAllItems()", "RemoveAllItems"),
 			// Creates the webview-backed WebBrowser (browser/browser_manual.go).
 			Map.entry("org.eclipse.swt.browser.Browser#createWebBrowser(org.eclipse.swt.widgets.Composite,I)", "CreateWebBrowser"),
 			// Test_org_eclipse_swt_browser_Browser: JVM diagnostics and the Linux fd listing, and the one test that needs a null Boolean

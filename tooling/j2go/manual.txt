@@ -208,3 +208,6 @@ org.eclipse.swt.internal.cocoa.NSMenuItem#initWithTitle(org.eclipse.swt.internal
 org.eclipse.swt.internal.cocoa.NSURL#fileURLWithPath(org.eclipse.swt.internal.cocoa.NSString)
 org.eclipse.swt.internal.cocoa.UTType#typeWithFilenameExtension(org.eclipse.swt.internal.cocoa.NSString)
 org.eclipse.swt.internal.cocoa.NSWorkspace#isFilePackageAtPath(org.eclipse.swt.internal.cocoa.NSString)
+
+# macOS 27 NSComboBoxCell keeps the index selected before removeAllItems; internal/cocoa/nscombobox_manual.go deselects first.
+org.eclipse.swt.internal.cocoa.NSComboBox#removeAllItems()

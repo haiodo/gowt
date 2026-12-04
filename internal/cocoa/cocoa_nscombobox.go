@@ -92,10 +92,6 @@ func (this *NSComboBox) NumberOfVisibleItems() int64 {
 	return OSObjc_msgSend(this.Id, OSSel_numberOfVisibleItems)
 }
 
-func (this *NSComboBox) RemoveAllItems() {
-	OSObjc_msgSend(this.Id, OSSel_removeAllItems)
-}
-
 func (this *NSComboBox) RemoveItemAtIndex(index int64) {
 	OSObjc_msgSendOverload44(this.Id, OSSel_removeItemAtIndex_, index)
 }

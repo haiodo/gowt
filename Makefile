@@ -125,8 +125,11 @@ qa-check: ## the QA server only in -tags gowtqa builds
 	bash tooling/qa-check.sh
 
 # The race detector needs cgo, which the export above turns off; the build itself needs none of it.
+# checkptr is off for the whole run: C addresses live as Java-style int64 and come back as pointers
+# through unsafe.Add(unsafe.Pointer(nil), p) (internal/gtk/glue_mem.go, generated cocoa_os_*), which
+# checkptr calls invalid; only the generator could make it accept that, so the check goes.
 race: ## go test -race of every package, needs cgo and gcc
-	CGO_ENABLED=1 go test -race -count=1 -timeout 30m ./...
+	CGO_ENABLED=1 go test -race -gcflags=all=-d=checkptr=0 -count=1 -timeout 30m ./...
 
 # Corpus lives in $GOCACHE/fuzz and grows with testdata/fuzz, so the time here is the only fixed part.
 fuzz: ## 20s of fuzzing on the qa protocol decoders

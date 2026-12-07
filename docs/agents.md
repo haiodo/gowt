@@ -138,6 +138,8 @@ snap, err := gowt.Snapshot()   // {"stores":{...},"remembered":{"notes.window":{
 err = gowt.Restore(snap)       // after the interface is built: bounds, size and focus back
 ```
 
+An older document is not a failure. A store it does not name keeps the value `NewStore` gave it at startup; a name the app no longer declares and a value that no longer fits the store's type come back in the returned error (`errors.Join`) while the other stores and widgets are still applied, so the app starts with its defaults and runs on. The document reaches the disk only through the test tools: `qatest` writes the snapshot it starts from into the app's data directory, the one passed as `GOWT_QA_DATA` (`qa.EnvData`) and made under the test's temporary directory. The library returns bytes and writes no snapshot to the working or the home directory in any build.
+
 ## Context
 
 `gowt.Provide(v)` puts a value into the tree and `gowt.Context[T](w)` reads the nearest one above `w`, `w` included, as Svelte's `setContext`/`getContext`: an app store or service reaches the screens below a container without a package variable. The key is the type of the value, so same-typed values at different levels are told apart by depth, and a widget with no `Provide` above it gets the zero value and `false`. `Provide` is an option of the container (`Window`, `Panel`, `Group`, `Scroll`, a Tab page): it is applied before the children exist, so they read it while they are built, and it stays on the container's control, so `Clear` and `Add`, `Rows` or `Each` keep it for the children they build later. A `Boundary` makes its children before its own options, so there it is seen only by widgets added later.

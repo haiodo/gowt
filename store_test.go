@@ -158,6 +158,23 @@ func TestStoreRestoreBroken(t *testing.T) {
 	}
 }
 
+// An older snapshot need not name every store the app declares now: a store it leaves out keeps the
+// value NewStore gave it and the document is no error, while the stores it names are set.
+func TestStoreRestoreMissing(t *testing.T) {
+	theme := declare(t, "test.store.theme", "light")
+	zoom := declare(t, "test.store.zoom", 3)
+
+	if err := RestoreStores([]byte(`{"test.store.zoom":7}`)); err != nil {
+		t.Fatalf("RestoreStores of a snapshot that leaves a store out: %v", err)
+	}
+	if theme.Peek() != "light" {
+		t.Errorf("a store the snapshot does not name: %q, want the declared light", theme.Peek())
+	}
+	if zoom.Peek() != 7 {
+		t.Errorf("zoom after the restore: %d, want 7", zoom.Peek())
+	}
+}
+
 func TestStoreDeclare(t *testing.T) {
 	t.Run("duplicate name", func(t *testing.T) {
 		declare(t, "test.store.dup", 1)

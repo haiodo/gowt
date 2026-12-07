@@ -523,6 +523,19 @@ gowt RGBA.A field uint8
 gowt RGBA.B field uint8
 gowt RGBA.G field uint8
 gowt RGBA.R field uint8
+gowt Remembered.Dispose()
+gowt Remembered.Enabled() bool
+gowt Remembered.Focus() bool
+gowt Remembered.OnDispose(f func())
+gowt Remembered.RestoreState(encoding/json.RawMessage) error
+gowt Remembered.SetBackground(c Paint)
+gowt Remembered.SetEnabled(v bool)
+gowt Remembered.SetFont(f Font)
+gowt Remembered.SetForeground(c Paint)
+gowt Remembered.SetTooltip(s string)
+gowt Remembered.SetVisible(v bool)
+gowt Remembered.SnapshotState() (encoding/json.RawMessage, error)
+gowt Remembered.Visible() bool
 gowt SashView.Dispose()
 gowt SashView.Enabled() bool
 gowt SashView.Focus() bool
@@ -983,6 +996,7 @@ gowt Window.OnKey(keys string, f func())
 gowt Window.Popover(opts ...Option) *Popover
 gowt Window.PrintDialog(o PrintOptions) (job *PrintJob, ok bool)
 gowt Window.Relayout()
+gowt Window.RestoreState(data encoding/json.RawMessage) error
 gowt Window.SetBackground(c Paint)
 gowt Window.SetEnabled(v bool)
 gowt Window.SetFont(f Font)
@@ -996,6 +1010,7 @@ gowt Window.SetTooltip(s string)
 gowt Window.SetTopInset(points int)
 gowt Window.SetVisible(v bool)
 gowt Window.Show()
+gowt Window.SnapshotState() (encoding/json.RawMessage, error)
 gowt Window.Unwrap() *github.com/haiodo/gowt/swt.Shell
 gowt Window.Visible() bool
 gowt const AlignCenter Align = 1
@@ -1160,6 +1175,8 @@ gowt func Radio() Option
 gowt func Radius(points int) Option
 gowt func ReadOnly() Option
 gowt func Ref[T Widget](p *T) Option
+gowt func Remember(key string) Option
+gowt func Restore(data []byte) error
 gowt func RestoreStores(data []byte) error
 gowt func Right() Option
 gowt func Rows[T, K comparable](list github.com/haiodo/gowt/rx.Reader[[]T], key func(T) K, fill func(r *TableRow, item T)) Option
@@ -1184,6 +1201,7 @@ gowt func Size(w int, h int) Option
 gowt func Slider(min int, max int, opts ...Option) Option
 gowt func Small() Option
 gowt func Smooth() Option
+gowt func Snapshot() ([]byte, error)
 gowt func SnapshotStores() ([]byte, error)
 gowt func Spacer(opts ...Option) Option
 gowt func Span(cols int) Option
@@ -1268,6 +1286,7 @@ gowt type PrintPage struct
 gowt type ProgressView struct
 gowt type RGB struct
 gowt type RGBA struct
+gowt type Remembered
 gowt type SashView struct
 gowt type ScaleView struct
 gowt type ScrollView struct

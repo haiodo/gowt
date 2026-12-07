@@ -183,3 +183,60 @@ func RestoreStores(data []byte) error {
 	})
 	return errors.Join(errs...)
 }
+
+// Snapshot returns the snapshot of the app as one JSON document: the declared stores under "stores",
+// name to value, and the state of every widget Remember named under "remembered", key to state.
+// Nothing else is collected from the widgets, so the app decides what the snapshot holds.
+//
+//	{"remembered":{"notes.window":{"x":80,"y":40,"width":900,"height":600,"focus":"editor"}},
+//	 "stores":{"theme":"dark"}}
+//
+// Like SnapshotStores it leaves out what does not encode and returns the errors of the rest, with
+// the good part of the document. Call it on the UI thread while the event loop runs (App.Sync): it
+// reads the windows; before Run only the stores are there.
+func Snapshot() ([]byte, error) {
+	stores, err := SnapshotStores()
+	values, rerr := snapshotRemembered()
+	doc := struct {
+		Stores     json.RawMessage            `json:"stores"`
+		Remembered map[string]json.RawMessage `json:"remembered"`
+	}{Stores: stores, Remembered: values}
+	data, merr := json.Marshal(doc)
+	if merr != nil {
+		merr = fmt.Errorf("gowt: snapshot: %w", merr)
+	}
+	return data, errors.Join(err, rerr, merr)
+}
+
+// Restore applies a snapshot of Snapshot to the stores and the remembered widgets it names, all in
+// one batch. A widget or a store absent from the snapshot keeps its state; an undeclared key, a
+// value of another type or one the widget refuses are returned, with the errors of the others, while
+// the rest are still applied. Nothing is dropped from the app: a key the interface does not declare,
+// a closed window or a control with another ID is an error the caller logs, and the app runs on.
+// Call it on the UI thread after the interface is built (App.Sync); before Run it restores the stores.
+func Restore(data []byte) error {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return fmt.Errorf("gowt: snapshot: %w", err)
+	}
+	if doc == nil {
+		return errors.New("gowt: snapshot: not a JSON object")
+	}
+	var errs []error
+	for name := range doc {
+		if name != "stores" && name != "remembered" {
+			errs = append(errs, fmt.Errorf("gowt: snapshot has an unknown section %q", name))
+		}
+	}
+	rx.Batch(func() {
+		if stores, ok := doc["stores"]; ok {
+			if err := RestoreStores(stores); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if values, ok := doc["remembered"]; ok {
+			errs = append(errs, restoreRemembered(values)...)
+		}
+	})
+	return errors.Join(errs...)
+}

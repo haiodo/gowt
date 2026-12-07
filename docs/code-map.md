@@ -31,7 +31,7 @@ Packages: `.`.
 | Window, activation, single instance | `gowt.go`, `singleinstance_socket.go`, `openfiles.go` | `singleinstance_{darwin,linux,windows}.go` | `openfiles_test.go`, `singleinstance_socket_test.go` | `cmd/finderdemo`; [windows-layouts.md](windows-layouts.md) |
 | Options, placement, `Ref`/`Init` | `gowt.go`, `sizehint.go`, `spacing.go`, `density.go` | `density_sys.go`, `mono_{linux,other}.go`, `style_{linux,other}.go`, `fit_{linux,other}.go` | `sizehint_gui_test.go`, `spacing_test.go`, `density_test.go` | [agents.md](agents.md) "Placement" |
 | Reactive bindings, `Each` | `bind.go`, `each.go` | - | `bind_test.go`, `each_test.go`, `each_gui_test.go` | `examples/counter`, `examples/timer`; [events.md](events.md) |
-| Named stores, snapshot/restore | `store.go` | - | `store_test.go` | [agents.md](agents.md#store-and-snapshot) |
+| Named stores, snapshot/restore, remembered windows | `store.go`, `remember.go` | - | `store_test.go`, `remember_gui_test.go` | [agents.md](agents.md#store-and-snapshot) |
 | Widget context, `Provide`/`Context` | `context.go` | - | `context_gui_test.go` | [agents.md](agents.md#context) |
 | Error surface, `Boundary` | `boundary.go` | - | `boundary_test.go` | [events.md](events.md#boundary-errors-shown-in-place) |
 | Canvas, `GC` drawing, images | `graphics.go`, `canvaschild.go`, `on.go` | `textfit_{darwin,linux,windows}.go` | `canvassize_test.go`, `textfit_test.go`, `textfit_gui_test.go` | `cmd/paint`, `examples/gfxcanvas`; [graphics.md](graphics.md) |

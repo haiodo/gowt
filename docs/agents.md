@@ -126,6 +126,16 @@ snap, err := gowt.SnapshotStores()                  // {"rows":["a","b"],"theme"
 err = gowt.RestoreStores(snap)                      // one batch; values back
 ```
 
+A `Window` can be in the same document: `gowt.Remember(key)` on the window, and `gowt.Snapshot()` writes one object with the section `"stores"` (`SnapshotStores` writes it) and `"remembered"`, key to widget state; `gowt.Restore(b)` sets both back in one `rx.Batch`. A window remembers its bounds and the `gowt.ID` of the control with the focus; called after the interface is built, `Restore` puts the window back and, once shown, focuses the control again, without bringing the window to the front. A key no widget declares, a window that is gone, an ID missing from the rebuilt window and a state that does not encode are reported (`errors.Join`) while the rest is applied; two widgets with one key, and an empty key, panic as two stores with one name. `Remembered` (`SnapshotState`, `RestoreState`) is the contract for a widget with state: a Tree, Tabs or Scroll joins by implementing it, with no change to `Remember`, `Snapshot` or `Restore`.
+
+```go
+w := app.Window("Notes", gowt.Remember("notes.window"))
+w.Add(gowt.Text(gowt.ID("editor"), gowt.Focused()))
+w.Show()
+snap, err := gowt.Snapshot()   // {"stores":{...},"remembered":{"notes.window":{"x":120,"y":90,"width":620,"height":460,"focus":"editor"}}}
+err = gowt.Restore(snap)       // after the interface is built: bounds, size and focus back
+```
+
 ## Context
 
 `gowt.Provide(v)` puts a value into the tree and `gowt.Context[T](w)` reads the nearest one above `w`, `w` included, as Svelte's `setContext`/`getContext`: an app store or service reaches the screens below a container without a package variable. The key is the type of the value, so same-typed values at different levels are told apart by depth, and a widget with no `Provide` above it gets the zero value and `false`. `Provide` is an option of the container (`Window`, `Panel`, `Group`, `Scroll`, a Tab page): it is applied before the children exist, so they read it while they are built, and it stays on the container's control, so `Clear` and `Add`, `Rows` or `Each` keep it for the children they build later. A `Boundary` makes its children before its own options, so there it is seen only by widgets added later.

@@ -4,8 +4,8 @@
 // testing layer on top: assertions, artifacts and the app process.
 //
 // A build with -tags gowtqa and GOWT_QA_SOCKET set serves the commands ping, windows, dump, find,
-// act, settle, answer, dialogs, shot, profile, jobs, state, snapshot, restore and quit. Dial connects
-// to it.
+// act, settle, answer, dialogs, shot, profile, memory, jobs, state, snapshot, restore and quit. Dial
+// connects to it.
 package client
 
 import (

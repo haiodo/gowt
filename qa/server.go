@@ -231,6 +231,8 @@ func (s *server) run(req request) (v any, err error) {
 		return s.shot(req.Args)
 	case "profile":
 		return s.profile(req.Args)
+	case "memory":
+		return s.memory(req.Args)
 	case "jobs":
 		return s.ui(cmdTimeout, func() (any, error) { return s.h.Jobs(), nil })
 	case "state":
@@ -718,6 +720,54 @@ func (s *server) stopProfile() (any, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("profile: %w", err)
+	}
+	return v, nil
+}
+
+// memoryArgs say what the "memory" command reads. GC collects before the figures are taken, so a test
+// sees what the app keeps rather than what it has not dropped yet. Heap is the file of a heap profile
+// to write, which the test names, since the app does not run in the test's directory.
+type memoryArgs struct {
+	GC   bool   `json:"gc"`
+	Heap string `json:"heap"`
+}
+
+// memory answers with the figures of the app: the Go heap, the goroutines and, where the platform
+// tells them, phys_footprint and the open native handles. A heap profile takes a collection of its own
+// while it is written, so a command that asks for one needs no gc flag.
+func (s *server) memory(raw json.RawMessage) (any, error) {
+	var a memoryArgs
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &a); err != nil {
+			return nil, fmt.Errorf("memory: %w", err)
+		}
+	}
+	if a.Heap != "" && !filepath.IsAbs(a.Heap) {
+		return nil, fmt.Errorf("memory: heap path %q is relative: the app does not run in the test's directory", a.Heap)
+	}
+	// The read runs on the UI thread like the profile: the app does one thing at a time there, so a
+	// collection waits for no half-done layout and the goroutine count is of a quiet app.
+	v, err := s.ui(cmdTimeout, func() (any, error) {
+		switch {
+		case a.Heap != "":
+			f, err := os.Create(a.Heap)
+			if err != nil {
+				return nil, err
+			}
+			err = pprof.WriteHeapProfile(f)
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+			if err != nil {
+				return nil, err
+			}
+		case a.GC:
+			runtime.GC()
+		}
+		return readMem(), nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("memory: %w", err)
 	}
 	return v, nil
 }

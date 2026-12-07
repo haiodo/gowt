@@ -2,10 +2,8 @@ package qatest
 
 import (
 	"encoding/json"
-	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"testing"
 
@@ -59,46 +57,11 @@ func (a *profileApp) state() (files []string, stops int) {
 	return append([]string(nil), a.files...), a.stops
 }
 
-// serveProfileApp serves a.answer on a unix socket in a directory whose path is short, as the app's.
+// serveProfileApp serves a.answer as the app does, in a directory whose path is short enough for a
+// unix socket.
 func serveProfileApp(t *testing.T, a *profileApp) *client.Client {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows apps fall back to a loopback port; the profile needs no test of its own there")
-	}
-	d, err := os.MkdirTemp("/tmp", "qatest-profile")
-	if err != nil {
-		t.Skipf("no directory with a socket path under the unix limit: %v", err)
-	}
-	sock := filepath.Join(d, "s")
-	l, err := net.Listen("unix", sock)
-	if err != nil {
-		os.RemoveAll(d)
-		t.Fatalf("listen %s: %v", sock, err)
-	}
-	t.Cleanup(func() { l.Close(); os.RemoveAll(d) })
-	go func() {
-		conn, err := l.Accept()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
-		for {
-			var req client.Request
-			if err := dec.Decode(&req); err != nil {
-				return
-			}
-			if err := enc.Encode(a.answer(req)); err != nil {
-				return
-			}
-		}
-	}()
-	c, err := client.Dial(sock, client.Options{})
-	if err != nil {
-		t.Fatalf("dial %s: %v", sock, err)
-	}
-	t.Cleanup(func() { c.Close() })
-	return c
+	return serveFake(t, a.answer)
 }
 
 // TestSessionProfile checks the profile of a test: the file is the one in the artifact directory of

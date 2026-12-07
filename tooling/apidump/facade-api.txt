@@ -1446,6 +1446,14 @@ gowt/qa Job.Name field string
 gowt/qa Job.Text field string
 gowt/qa Job.Total field int
 gowt/qa Job.Track field bool
+gowt/qa Mem.Alloc field uint64
+gowt/qa Mem.Goroutines field int
+gowt/qa Mem.Handles field *int
+gowt/qa Mem.HeapAlloc field uint64
+gowt/qa Mem.HeapInuse field uint64
+gowt/qa Mem.NumGC field uint32
+gowt/qa Mem.PhysFootprint field *uint64
+gowt/qa Mem.Sys field uint64
 gowt/qa Node.Bounds field [4]int
 gowt/qa Node.Checked field *bool
 gowt/qa Node.Children field []Node
@@ -1507,6 +1515,7 @@ gowt/qa type Clipboard struct
 gowt/qa type Dialog struct
 gowt/qa type Handler struct
 gowt/qa type Job struct
+gowt/qa type Mem struct
 gowt/qa type Node struct
 gowt/qa type Option
 gowt/qa type Param struct
@@ -1516,13 +1525,16 @@ gowt/qa type ScrollEvent struct
 gowt/qa type Selector struct
 gowt/qa/qatest Client.Answer(d github.com/haiodo/gowt/qa.Dialog)
 gowt/qa/qatest Client.Call(cmd string, arg any) (encoding/json.RawMessage, error)
+gowt/qa/qatest Client.CheckGrowth(name string, runs int, limit MemLimit, scenario func()) Growth
 gowt/qa/qatest Client.Clipboard() github.com/haiodo/gowt/qa.Clipboard
 gowt/qa/qatest Client.Dialogs() []github.com/haiodo/gowt/qa.Dialog
 gowt/qa/qatest Client.Dump() []github.com/haiodo/gowt/qa.Node
 gowt/qa/qatest Client.Eventually(timeout time.Duration, cond func() (observed any, ok bool))
 gowt/qa/qatest Client.Find(sel github.com/haiodo/gowt/qa.Selector) *Element
+gowt/qa/qatest Client.HeapProfile(name string) string
 gowt/qa/qatest Client.Jobs() []github.com/haiodo/gowt/qa.Job
 gowt/qa/qatest Client.Key(keys string)
+gowt/qa/qatest Client.Memory() github.com/haiodo/gowt/qa.Mem
 gowt/qa/qatest Client.SetClipboard(cb github.com/haiodo/gowt/qa.Clipboard)
 gowt/qa/qatest Client.Settle()
 gowt/qa/qatest Client.Shot(name string) string
@@ -1558,10 +1570,20 @@ gowt/qa/qatest Element.ScrollTo(target github.com/haiodo/gowt/qa.Selector)
 gowt/qa/qatest Element.Select(index int)
 gowt/qa/qatest Element.SelectText(text string)
 gowt/qa/qatest Element.Type(text string)
+gowt/qa/qatest Growth.Alloc field int64
+gowt/qa/qatest Growth.Goroutines field int
+gowt/qa/qatest Growth.Handles field int
+gowt/qa/qatest Growth.HeapAlloc field int64
+gowt/qa/qatest MemLimit.Alloc field int64
+gowt/qa/qatest MemLimit.Goroutines field int
+gowt/qa/qatest MemLimit.Handles field int
+gowt/qa/qatest MemLimit.HeapAlloc field int64
 gowt/qa/qatest func App(t testing.TB) *Client
 gowt/qa/qatest func Main(m *testing.M, bin string, appArgs ...string)
 gowt/qa/qatest type Client struct
 gowt/qa/qatest type Element struct
+gowt/qa/qatest type Growth struct
+gowt/qa/qatest type MemLimit struct
 gowt/qa/qatest var RestartPerTest bool
 gowt/qa/qatest var StartFrom []byte
 gowt/rx Derived.Get() T

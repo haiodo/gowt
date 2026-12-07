@@ -195,6 +195,22 @@ type Job struct {
 	Text       string `json:"text,omitempty"`
 }
 
+// Mem is the memory of the app, as the "memory" command reports it: the Go heap of runtime.MemStats and
+// the goroutines always, and what the platform adds. PhysFootprint is macOS only, the memory the process
+// really occupies, compressed pages included; Handles is the number of open native handles where the
+// system counts them, which is macOS, Linux and Windows. A figure the platform does not report is absent
+// from the answer rather than zero.
+type Mem struct {
+	Alloc         uint64  `json:"alloc"`      // bytes of the Go heap that is live
+	HeapAlloc     uint64  `json:"heap_alloc"` // bytes of the heap spans that objects use
+	HeapInuse     uint64  `json:"heap_inuse"` // bytes of the heap spans that are in use
+	Sys           uint64  `json:"sys"`        // bytes the runtime took from the system
+	NumGC         uint32  `json:"num_gc"`     // collections the app has finished
+	Goroutines    int     `json:"goroutines"`
+	PhysFootprint *uint64 `json:"phys_footprint,omitempty"` // macOS: the task's physical footprint
+	Handles       *int    `json:"handles,omitempty"`        // macOS, Linux, Windows: open native handles
+}
+
 // Dialog is a scripted answer for qatest's Answer, or a dialog the app asked for as Dialogs reports it.
 // Kind is "message" (Window.MessageBox), "confirm" (Window.Confirm), "file" (FileDialog), "dir"
 // (DirDialog), "color" (ColorDialog), "font" (FontDialog) or "print" (PrintDialog).

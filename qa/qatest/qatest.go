@@ -16,6 +16,7 @@ package qatest
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -548,4 +549,104 @@ func (e *Element) Node() qa.Node {
 func (e *Element) describe() string {
 	b, _ := json.Marshal(e.sel)
 	return string(b)
+}
+
+// Memory returns the memory of the app now: the Go heap, the goroutines and, where the platform
+// reports them, phys_footprint and the number of open handles. The figures follow a collection, so
+// what the app has not dropped yet is out of them.
+func (c *Client) Memory() qa.Mem {
+	c.t.Helper()
+	var m qa.Mem
+	if err := json.Unmarshal(c.must("memory", map[string]any{"gc": true}), &m); err != nil {
+		c.t.Fatalf("qatest: memory: %v", err)
+	}
+	return m
+}
+
+// HeapProfile writes a heap profile of the app to <artifact dir>/<name>.heap.pprof and returns its
+// path: go tool pprof -sample_index=inuse_space path shows what the heap holds, alloc_space what the
+// test allocated in all. The app collects before it writes, so the profile is of what it keeps.
+func (c *Client) HeapProfile(name string) string {
+	c.t.Helper()
+	path := filepath.Join(c.artifactDir(), name+".heap.pprof")
+	if _, err := c.Call("memory", map[string]any{"heap": path}); err != nil {
+		c.t.Fatalf("qatest: heap profile %s: %v", path, err)
+	}
+	c.t.Logf("qatest: heap profile %s", path)
+	return path
+}
+
+// MemLimit is the growth CheckGrowth allows: bytes of the Go heap, goroutines, native handles. A zero
+// field is not checked, and the limits belong to the test: a scenario that opens a window grows by more
+// than one that types into a field.
+type MemLimit struct {
+	Alloc      int64 // bytes the heap holds
+	HeapAlloc  int64 // bytes of the heap spans that objects use
+	Goroutines int
+	Handles    int
+}
+
+// Growth is what the app held after the runs of CheckGrowth more than before them; a negative field is
+// memory the app gave back.
+type Growth struct {
+	Alloc      int64
+	HeapAlloc  int64
+	Goroutines int
+	Handles    int // 0 where the platform does not count native handles
+}
+
+// CheckGrowth takes the memory of the app, runs scenario runs times, takes it again and fails the test
+// when the app grew past limit on a field the limit names:
+//
+//	app.CheckGrowth("send", 20, qatest.MemLimit{Alloc: 4 << 20, Goroutines: 2}, func() {
+//		app.Find(qa.ID("send")).Click()
+//	})
+//
+// Both readings follow a collection and a settle, so the growth is what the scenario keeps rather than
+// what it has not dropped yet. The growth is returned either way, for a test that only logs it.
+func (c *Client) CheckGrowth(name string, runs int, limit MemLimit, scenario func()) Growth {
+	c.t.Helper()
+	if runs < 1 {
+		c.t.Fatalf("qatest: CheckGrowth(%q): %d runs: the scenario must run at least once", name, runs)
+	}
+	c.Settle()
+	before := c.Memory()
+	for range runs {
+		scenario()
+	}
+	c.Settle()
+	g := growth(before, c.Memory())
+	if over := g.over(limit); len(over) > 0 {
+		c.t.Errorf("qatest: %s grew over %d runs: %s", name, runs, strings.Join(over, "; "))
+	}
+	return g
+}
+
+// growth is the difference of two readings; a figure the platform does not report grows by zero.
+func growth(before, after qa.Mem) Growth {
+	g := Growth{
+		Alloc:      int64(after.Alloc) - int64(before.Alloc),
+		HeapAlloc:  int64(after.HeapAlloc) - int64(before.HeapAlloc),
+		Goroutines: after.Goroutines - before.Goroutines,
+	}
+	if before.Handles != nil && after.Handles != nil {
+		g.Handles = *after.Handles - *before.Handles
+	}
+	return g
+}
+
+// over lists the fields of g past limit, each with the numbers that are: what the failure of
+// CheckGrowth says.
+func (g Growth) over(limit MemLimit) []string {
+	var over []string
+	add := func(field string, got, max int64) {
+		if max != 0 && got > max {
+			over = append(over, fmt.Sprintf("%s %+d (limit %d)", field, got, max))
+		}
+	}
+	add("alloc bytes", g.Alloc, limit.Alloc)
+	add("heap_alloc bytes", g.HeapAlloc, limit.HeapAlloc)
+	add("goroutines", int64(g.Goroutines), int64(limit.Goroutines))
+	add("handles", int64(g.Handles), int64(limit.Handles))
+	return over
 }

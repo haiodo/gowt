@@ -9,7 +9,7 @@ The QA driver lets a `go test` process use your app like a user: type into field
 ## How it works
 
 - You build the app a second time with `-tags gowtqa`. That build contains a small server. `gowt.Run` starts it when the environment variable `GOWT_QA_SOCKET` is set.
-- The test process (package `qa/qatest`) starts the QA build, connects to its socket and sends JSON commands: dump, find, act, settle, shot, profile, state, jobs. On Windows, where a unix socket may not be available, the app listens on `127.0.0.1` with a random token and writes the address next to the socket path.
+- The test process (package `qa/qatest`) starts the QA build, connects to its socket and sends JSON commands: dump, find, act, settle, shot, profile, memory, state, jobs. On Windows, where a unix socket may not be available, the app listens on `127.0.0.1` with a random token and writes the address next to the socket path.
 - The protocol itself is spoken by package [`qa/client`](../qa/client): it dials the socket, sends one command and returns its raw answer, with no `testing` and no toolkit. `qatest` is the testing layer on top of it - assertions, artifacts and the app process - so a program that is not a test, an MCP bridge for the app for example, drives the same app with `qa/client`.
 - Input is semantic, not synthetic. `Click` runs the control's own selection event, `Type` sends key events and sets the text one character at a time. No mouse or keyboard event goes through the operating system, so the test does not move your cursor and does not need the app to have the focus.
 - On macOS and Windows the QA build opens windows without activating them, so a test run does not steal the focus from what you are doing. On Linux windows open normally.
@@ -352,6 +352,7 @@ The `handlers` command of the server answers `[{"name": "reset", "doc": "...", "
 | `commands.log` | every command sent, with arguments, result or error, and time taken; a command that waited for the app also has a `<cmd> took <ms>ms to settle` line |
 | `app.log` | the app's stdout and stderr, whole: a crash prints its cause before the goroutines |
 | `<name>.pprof` | a CPU profile the test recorded with `StartProfile`, see below |
+| `<name>.heap.pprof` | a heap profile the test recorded with `HeapProfile`, see below |
 
 If the connection to the app is already lost, the screenshot and the dump are skipped and the log files are still written.
 
@@ -366,6 +367,14 @@ path := stop()                   // go tool pprof -top path, or -http=:0 for the
 ```
 
 The profile runs on the app's own process from the start command to the stop, so it covers the action and the quiet that follows it: a slow layout, a timer, a job that settles late. The file goes to the test's artifact directory, and a profile the test forgot to stop is stopped when the test ends, so a failed test has it too. Over the protocol the command is `profile`: `{"path": "/abs/send.pprof"}` starts it, `{"stop": true}` ends it and answers `{"path": "...", "ms": 1400}`. The app never picks the file: a relative path is refused, since the app does not run in the test's directory. Both calls run on the UI thread, so the profile starts at the point the test chose and two starts cannot overlap.
+
+### Memory
+
+`app.Memory()` reads the memory of the app: `Alloc`, `HeapAlloc`, `HeapInuse`, `Sys`, `NumGC` and the goroutines, and where the platform reports them, `phys_footprint` (macOS, the figure Activity Monitor shows) and the number of open native handles (macOS `proc_pidinfo`, Linux `/proc/self/fd`, Windows `GetProcessHandleCount`). The macOS footprint comes from `task_info` with `TASK_VM_INFO` in libSystem, because `mach_task_basic_info` carries `resident_size` but no footprint. A figure the platform does not report is absent from the answer, not zero. Every figure is read on the UI thread, like the profile.
+
+Over the protocol the command is `memory`: `{"gc": true}` collects before it reads, and `{"heap": "/abs/ui.heap.pprof"}` writes a heap profile of the app, which collects on its own, and answers the figures it took on the way. A relative path is refused, since the app does not run in the test's directory. `app.HeapProfile("ui")` writes `<artifact dir>/ui.heap.pprof` and returns its path: `go tool pprof -sample_index=inuse_space path` shows what the heap holds, `alloc_space` what the test allocated in all.
+
+`app.CheckGrowth("send", 20, qatest.MemLimit{Alloc: 4 << 20, Goroutines: 2}, scenario)` reads the memory, runs the scenario 20 times, reads it again and fails the test with the numbers when the app grew past a field the limit names; the `Growth` it returns is available either way. A zero field is not checked, and the limits are the test's own: a scenario that opens a window grows by more than one that types into a field.
 
 ## Driving the app from an MCP client
 

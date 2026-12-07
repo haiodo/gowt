@@ -184,8 +184,8 @@ jobs:
             GOARCH=$arch go build ./... || exit 1
             GOARCH=$arch go vet ./... || exit 1
           done
-      - name: xcheck, api-check, licence-check, docs-counts and map-check
-        run: make xcheck api-check licence-check docs-counts map-check
+      - name: xcheck, api-check, licence-check, docs-counts, map-check and shot-check
+        run: make xcheck api-check licence-check docs-counts map-check shot-check
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

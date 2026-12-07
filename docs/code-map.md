@@ -274,7 +274,7 @@ Packages: `tests/swttests`, `tests/jfacetests`, `tests/clipboardpeer`, `internal
 Everything that writes committed code; rules and flow in [internals.md](internals.md)
 and `tooling/j2go/README.md`.
 
-Packages: `tooling/apidump`, `tooling/assoc`, `tooling/darwin`, `tooling/demovideo`, `tooling/doccounts`, `tooling/fieldreport`, `tooling/genplan`, `tooling/girgen`, `tooling/mapcheck`, `tooling/mksyso`, `tooling/testexec`, `tooling/webkitgen`, `winmanifest`.
+Packages: `tooling/apidump`, `tooling/assoc`, `tooling/darwin`, `tooling/demovideo`, `tooling/doccounts`, `tooling/fieldreport`, `tooling/genplan`, `tooling/girgen`, `tooling/mapcheck`, `tooling/mksyso`, `tooling/shotcheck`, `tooling/testexec`, `tooling/webkitgen`, `winmanifest`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|

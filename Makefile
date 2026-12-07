@@ -16,7 +16,7 @@ BIN  := bin
 
 .DEFAULT_GOAL := help
 
-.PHONY: shot-sizes check-gui check-gui-toolbar check-gui-list docs-counts map-check docs-shots docs-shots-apps vm-docs-shots-windows vm-docs-shots-linux win-docs-shots linux-docs-shots gen-check webkit-gen test-webview-linux consumer-check app jfacetest test-jface test-jface-update gtk-gen winmanifest win-build win-testkit win-probe win-hello win-swttest win-swttest-update win-snap-check win-snap-update all gen build release release-sizes-update vet test check xcheck examples-check api-check qa-check licence-check race fuzz vuln clean test-swt test-swt-update snap-check snap-update run-% app-monitor help $(CMDS)
+.PHONY: shot-check shot-sizes check-gui check-gui-toolbar check-gui-list docs-counts map-check docs-shots docs-shots-apps vm-docs-shots-windows vm-docs-shots-linux win-docs-shots linux-docs-shots gen-check webkit-gen test-webview-linux consumer-check app jfacetest test-jface test-jface-update gtk-gen winmanifest win-build win-testkit win-probe win-hello win-swttest win-swttest-update win-snap-check win-snap-update all gen build release release-sizes-update vet test check xcheck examples-check api-check qa-check licence-check race fuzz vuln clean test-swt test-swt-update snap-check snap-update run-% app-monitor help $(CMDS)
 
 # Plain make lists the targets; a rule with "## text" gets that text in the list.
 help:
@@ -78,6 +78,12 @@ docs-counts: ## check the test tables in README and docs
 # Packages: lists are curated by hand; the tool only checks them).
 map-check: ## validate the feature-to-code map
 	go run ./tooling/mapcheck
+
+# Every example that opens a window (its main.go calls Run), every catalog sample and every app has
+# a macOS, Windows and Linux picture in docs/img; tooling/shotcheck's pendingSets lists the examples
+# added since the last docs-shots run.
+shot-check: ## check the example, catalog and app screenshots in docs/img
+	go run ./tooling/shotcheck
 
 # Every catalog sample and every app shot has the same image size on macOS, Windows and Linux (also part of go test with macOS left out).
 shot-sizes:

@@ -65,6 +65,7 @@ make check-gui-toolbar   # full look and examples/rex GUI packages; repeat with 
 make api-check    # exported API of swt per OS, and the facade against tooling/apidump/facade-api.txt
 make xcheck       # platform-neutral packages build for every OS and import no platform package
 make examples-check   # go vet of examples/<topic> for darwin, windows and linux
+make shot-check   # every windowed example, catalog sample and app has its three docs/img screenshots
 make consumer-check   # a module outside the repository builds for the three OSes
 make race         # go test -race of every package; needs cgo, which the Makefile otherwise exports as 0
 make fuzz         # 20 s each on the qa argument and request decoders (qa/fuzz_test.go)

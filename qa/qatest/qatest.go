@@ -14,7 +14,6 @@
 package qatest
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/haiodo/gowt/qa"
+	"github.com/haiodo/gowt/qa/client"
 )
 
 // RestartPerTest starts a fresh app for every App(t) instead of calling the app's "reset" handler.
@@ -60,7 +60,7 @@ func App(t testing.TB) *Client {
 	if binary == "" {
 		t.Fatalf("qatest: App called without Main in TestMain")
 	}
-	if cur != nil && (RestartPerTest || cur.broken != nil) {
+	if cur != nil && (RestartPerTest || cur.broken() != nil) {
 		cur.stop()
 		cur = nil
 	}
@@ -273,11 +273,7 @@ func (c *Client) shotArgsTo(path string, args map[string]any) error {
 	if err != nil {
 		return err
 	}
-	var res struct{ PNG string }
-	if err := json.Unmarshal(r, &res); err != nil {
-		return err
-	}
-	b, err := base64.StdEncoding.DecodeString(res.PNG)
+	b, err := client.ShotPNG(r)
 	if err != nil {
 		return err
 	}
@@ -312,7 +308,7 @@ func (c *Client) saveOnFailure() {
 	}
 	dir := c.artifactDir()
 	var notes []string
-	if c.s.broken == nil {
+	if c.s.broken() == nil {
 		if err := c.shotTo(filepath.Join(dir, "failure.png")); err != nil {
 			notes = append(notes, "shot: "+err.Error())
 		}

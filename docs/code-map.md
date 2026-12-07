@@ -247,7 +247,7 @@ Packages: `jface`.
 
 The QA driver: server in the app, tree walker, view overlay, test client.
 
-Packages: `qa`, `qa/qatest`, `internal/qatree`, `internal/qaview`.
+Packages: `qa`, `qa/client`, `qa/qatest`, `internal/qatree`, `internal/qaview`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|

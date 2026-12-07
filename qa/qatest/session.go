@@ -2,44 +2,27 @@ package qatest
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/haiodo/gowt/qa"
+	"github.com/haiodo/gowt/qa/client"
 )
 
-// session is one running QA build of the app and the connection to it. Calls are serialised: the
-// app's UI thread does one thing at a time anyway.
+// session is one running QA build of the app and the connection to it.
 type session struct {
 	cmd     *exec.Cmd
 	exited  chan struct{}
 	dir     string // data directory and app.log live here
 	sockDir string // the socket, in a directory with a short path
-	conn    net.Conn
-	dec     *json.Decoder
-	token   string
-	mu      sync.Mutex
-	nextID  int64
-	cmdLog  []string
-	broken  error
 	data    string // the app's data directory
+	c       *client.Client
 	startAt time.Time
-}
-
-type response struct {
-	ID     int64           `json:"id"`
-	OK     bool            `json:"ok"`
-	Result json.RawMessage `json:"result"`
-	Error  string          `json:"error"`
 }
 
 const launchTimeout = 30 * time.Second
@@ -58,11 +41,11 @@ func launch(binary string, args []string) (*session, error) {
 		os.RemoveAll(dir)
 		return nil, err
 	}
-	sock, data := filepath.Join(sockDir, "s"), filepath.Join(dir, "data")
+	sock, data, logPath := filepath.Join(sockDir, "s"), filepath.Join(dir, "data"), filepath.Join(dir, "app.log")
 	if err := os.Mkdir(data, 0o700); err != nil {
 		return nil, err
 	}
-	logf, err := os.Create(filepath.Join(dir, "app.log"))
+	logf, err := os.Create(logPath)
 	if err != nil {
 		return nil, err
 	}
@@ -75,26 +58,27 @@ func launch(binary string, args []string) (*session, error) {
 	}
 	s := &session{cmd: cmd, exited: make(chan struct{}), dir: dir, sockDir: sockDir, data: data, startAt: time.Now()}
 	go func() { cmd.Wait(); close(s.exited) }()
+	opts := client.Options{LogPath: logPath, Exited: s.exited}
 	deadline := time.Now().Add(launchTimeout)
 	for {
 		select {
 		case <-s.exited:
-			return nil, fmt.Errorf("%s exited before answering ping (%v)\n%s", bin, cmd.ProcessState, s.logTail())
+			return nil, fmt.Errorf("%s exited before answering ping (%v)\n%s", bin, cmd.ProcessState, client.LogTail(logPath))
 		default:
 		}
-		if s.conn == nil {
-			if c, token, err := dial(sock); err == nil {
-				s.conn, s.token, s.dec = c, token, json.NewDecoder(c)
+		if s.c == nil {
+			if c, err := client.Dial(sock, opts); err == nil {
+				s.c = c
 			}
 		}
-		if s.conn != nil {
+		if s.c != nil {
 			if _, err := s.call("ping", nil, 5*time.Second); err == nil {
 				return s, nil
 			}
 		}
 		if time.Now().After(deadline) {
 			s.stop()
-			return nil, fmt.Errorf("%s did not answer ping in %v\n%s", bin, launchTimeout, s.logTail())
+			return nil, fmt.Errorf("%s did not answer ping in %v\n%s", bin, launchTimeout, client.LogTail(logPath))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -128,95 +112,31 @@ func shortDir() (string, error) {
 	return "", fmt.Errorf("qatest: no directory for the app's socket with a path under %d bytes (unix socket limit); tried %s", maxSockPath, strings.Join(tried, ", "))
 }
 
-// dial connects to the unix socket, or to the loopback port a Windows app wrote next to it.
-func dial(sock string) (net.Conn, string, error) {
-	if b, err := os.ReadFile(sock + ".tcp"); err == nil {
-		f := strings.Fields(string(b))
-		if len(f) != 2 {
-			return nil, "", errors.New("bad " + sock + ".tcp")
-		}
-		c, err := net.Dial("tcp", f[0])
-		return c, f[1], err
-	}
-	c, err := net.Dial("unix", sock)
-	return c, "", err
-}
-
-// call sends one command and waits for its answer. A timeout or a broken connection poisons the
-// session: the next call would read the late answer to this one.
+// call sends one command to the app and waits for its answer.
 func (s *session) call(cmd string, args any, timeout time.Duration) (json.RawMessage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.broken != nil {
-		return nil, s.broken
-	}
-	raw, err := json.Marshal(args)
-	if err != nil {
-		return nil, err
-	}
-	if args == nil {
-		raw = nil
-	}
-	s.nextID++
-	req := map[string]any{"id": s.nextID, "cmd": cmd, "token": s.token}
-	if raw != nil {
-		req["args"] = json.RawMessage(raw)
-	}
-	start := time.Now()
-	s.conn.SetDeadline(start.Add(timeout))
-	var resp response
-	err = json.NewEncoder(s.conn).Encode(req)
-	if err == nil {
-		err = s.dec.Decode(&resp)
-	}
-	took := time.Since(start).Round(time.Millisecond)
-	if err != nil {
-		s.broken = fmt.Errorf("%s: connection to the app lost: %w", cmd, err)
-		s.cmdLog = append(s.cmdLog, fmt.Sprintf("%s %s %s: %v", start.Format("15:04:05.000"), cmd, raw, err))
-		if errors.Is(err, os.ErrDeadlineExceeded) {
-			return nil, s.broken
-		}
-		// The app is going away: the end of its log names the panic or the exception.
-		select {
-		case <-s.exited:
-		case <-time.After(2 * time.Second):
-		}
-		return nil, fmt.Errorf("%w\napp log:\n%s", s.broken, s.logTail())
-	}
-	status := "ok"
-	if !resp.OK {
-		status = "error: " + resp.Error
-	}
-	s.cmdLog = append(s.cmdLog, fmt.Sprintf("%s %s %s -> %s (%v)", start.Format("15:04:05.000"), cmd, raw, status, took))
-	if !resp.OK {
-		return nil, errors.New(resp.Error)
-	}
-	return resp.Result, nil
+	return s.c.Call(cmd, args, timeout)
 }
 
+// broken is the error that ended the connection, if any; a test that sees one gets a fresh app.
+func (s *session) broken() error {
+	if s.c == nil {
+		return nil
+	}
+	return s.c.Broken()
+}
+
+// commandLog is the commands this session sent, for the artifacts of a failed test.
 func (s *session) commandLog() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return strings.Join(s.cmdLog, "\n") + "\n"
-}
-
-// crashStart finds the line a crash begins with; the goroutine dumps after it fill any tail.
-var crashStart = regexp.MustCompile(`(?m)^(\*\*\* Terminating app|panic: |fatal error: |SIG[A-Z]+: )`)
-
-func (s *session) logTail() string {
-	b, _ := os.ReadFile(filepath.Join(s.dir, "app.log"))
-	if loc := crashStart.FindIndex(b); loc != nil {
-		b = b[loc[0]:min(len(b), loc[0]+4096)]
-	} else if len(b) > 4096 {
-		b = b[len(b)-4096:]
+	if s.c == nil {
+		return ""
 	}
-	return string(b)
+	return s.c.Log()
 }
 
 // stop asks the app to quit, kills it after a grace period and removes its directory unless
 // GOWT_QA_KEEP is set.
 func (s *session) stop() {
-	if s.conn != nil && s.broken == nil {
+	if s.c != nil && s.c.Broken() == nil {
 		s.call("quit", nil, 2*time.Second)
 	}
 	select {
@@ -225,8 +145,8 @@ func (s *session) stop() {
 		s.cmd.Process.Kill()
 		<-s.exited
 	}
-	if s.conn != nil {
-		s.conn.Close()
+	if s.c != nil {
+		s.c.Close()
 	}
 	if os.Getenv(qa.EnvKeep) == "" {
 		os.RemoveAll(s.dir)

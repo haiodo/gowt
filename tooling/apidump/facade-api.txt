@@ -683,6 +683,15 @@ gowt SplitView.SetVisible(v bool)
 gowt SplitView.SetWeights(w ...int)
 gowt SplitView.Unwrap() *github.com/haiodo/gowt/swt.SashForm
 gowt SplitView.Visible() bool
+gowt Store.Get() T
+gowt Store.Name() string
+gowt Store.Peek() T
+gowt Store.Post(v T)
+gowt Store.Set(v T)
+gowt Store.State field *github.com/haiodo/gowt/rx.State[T]
+gowt Store.Update(fn func(T) T)
+gowt StoreCodec.Decode([]byte) (T, error)
+gowt StoreCodec.Encode(T) ([]byte, error)
 gowt StyleSpan.Length field int
 gowt StyleSpan.Start field int
 gowt StyleSpan.Style field TextStyle
@@ -1110,6 +1119,8 @@ gowt func MaxHeight(h int) Option
 gowt func Momentary() Option
 gowt func MultiSelect() Option
 gowt func Multiline() Option
+gowt func NewStoreCodec[T any](name string, v T, codec StoreCodec[T]) *Store[T]
+gowt func NewStore[T any](name string, v T) *Store[T]
 gowt func NoBackground() Option
 gowt func NoBorder() Option
 gowt func NoHScroll() Option
@@ -1149,6 +1160,7 @@ gowt func Radio() Option
 gowt func Radius(points int) Option
 gowt func ReadOnly() Option
 gowt func Ref[T Widget](p *T) Option
+gowt func RestoreStores(data []byte) error
 gowt func Right() Option
 gowt func Rows[T, K comparable](list github.com/haiodo/gowt/rx.Reader[[]T], key func(T) K, fill func(r *TableRow, item T)) Option
 gowt func Run(setup func(*App)) (err error)
@@ -1172,6 +1184,7 @@ gowt func Size(w int, h int) Option
 gowt func Slider(min int, max int, opts ...Option) Option
 gowt func Small() Option
 gowt func Smooth() Option
+gowt func SnapshotStores() ([]byte, error)
 gowt func Spacer(opts ...Option) Option
 gowt func Span(cols int) Option
 gowt func Spinner(min int, max int, opts ...Option) Option
@@ -1266,6 +1279,8 @@ gowt type SortDir int
 gowt type SpacingScale struct
 gowt type SpinnerView struct
 gowt type SplitView struct
+gowt type Store struct
+gowt type StoreCodec
 gowt type StyleSpan struct
 gowt type StyledTextView struct
 gowt type SwitchView struct

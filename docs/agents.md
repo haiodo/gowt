@@ -114,6 +114,18 @@ One event name per concept: the handler's parameter is what the widget reports (
 
 Widgets belong to the UI thread: touch them only in the setup function and in callbacks. `Async`, `Sync`, `Quit` and `State.Post` are the calls safe from any goroutine.
 
+## Store and snapshot
+
+A `gowt.Store[T]` is a named `rx.State[T]` declared once with `gowt.NewStore(name, v)` for the state an app keeps across screens or tests. It embeds the state, so `Get`, `Peek`, `Set`, `Update` and `Post` are the state's, `Watch(w, s, apply)` takes the store and `Bind(s.State)` the state; comparable values are compared with `==` as `rx.New`, others notify on every `Set` as `rx.NewFunc` with a nil `eq`. `gowt.SnapshotStores()` writes every declared store into one JSON object, name to value, and `gowt.RestoreStores(b)` sets the values back in one batch; only declared stores are collected, never the widgets, so the app decides what the snapshot holds. The default codec is `encoding/json`, and `gowt.NewStoreCodec` takes a `StoreCodec[T]` for a value JSON does not carry, a map with non-string keys for example. A store that does not encode, a name that is not declared and a value of another type are reported (`errors.Join`) while the other stores are still written or set; a store absent from a snapshot keeps its value. Nothing is written to disk: the caller keeps the bytes; the QA build and the development mode are the callers. Call both on the UI thread while the event loop runs (`app.Sync`); before `Run` they work from any goroutine. A name declared twice, and an empty name, panic.
+
+```go
+theme := gowt.NewStore("theme", "light")            // a second "theme" panics
+rows := gowt.NewStore("rows", []string{"a", "b"})   // a slice: every Set notifies
+gowt.Switch("Dark", gowt.Bind(theme.State))
+snap, err := gowt.SnapshotStores()                  // {"rows":["a","b"],"theme":"light"}
+err = gowt.RestoreStores(snap)                      // one batch; values back
+```
+
 ## Context
 
 `gowt.Provide(v)` puts a value into the tree and `gowt.Context[T](w)` reads the nearest one above `w`, `w` included, as Svelte's `setContext`/`getContext`: an app store or service reaches the screens below a container without a package variable. The key is the type of the value, so same-typed values at different levels are told apart by depth, and a widget with no `Provide` above it gets the zero value and `false`. `Provide` is an option of the container (`Window`, `Panel`, `Group`, `Scroll`, a Tab page): it is applied before the children exist, so they read it while they are built, and it stays on the container's control, so `Clear` and `Add`, `Rows` or `Each` keep it for the children they build later. A `Boundary` makes its children before its own options, so there it is seen only by widgets added later.

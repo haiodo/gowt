@@ -78,6 +78,8 @@ func qaStart(a *App) {
 		},
 		Quit:       a.Quit,
 		ShotHandle: shotHandle,
+		Snapshot:   Snapshot,
+		Restore:    Restore,
 	})
 	if err != nil {
 		log.Print(err)

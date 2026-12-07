@@ -37,6 +37,8 @@ type Host struct {
 	Jobs       func() []Job
 	Quit       func()
 	ShotHandle func(*swt.Shell) int64
+	Snapshot   func() ([]byte, error) // the app's state document; gowt.Snapshot
+	Restore    func([]byte) error     // applies a state document; gowt.Restore
 }
 
 // request and response are one JSON object per line. Token is set only on the TCP fallback.
@@ -83,9 +85,29 @@ func Start(h Host) error {
 		return fmt.Errorf("qa: %w", err)
 	}
 	activateDialogs()
+	restoreOnStart(h)
 	s := &server{h: h, token: token}
 	go s.accept(l)
 	return nil
+}
+
+// restoreOnStart applies the snapshot GOWT_QA_SNAPSHOT names, once, after the interface is built and
+// before the socket serves. A missing or broken file is a warning in the app's log, not a failure.
+func restoreOnStart(h Host) {
+	path := os.Getenv(EnvSnapshot)
+	if path == "" || h.Restore == nil {
+		return
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		log.Printf("qa: %s: %v; the app starts without a snapshot", EnvSnapshot, err)
+		return
+	}
+	err = nil
+	h.Sync(func() { err = h.Restore(data) })
+	if err != nil {
+		log.Printf("qa: restore %s: %v", path, err)
+	}
 }
 
 // listen opens a unix socket in a private directory. Windows without AF_UNIX gets 127.0.0.1 and a
@@ -201,6 +223,10 @@ func (s *server) run(req request) (v any, err error) {
 		return s.ui(cmdTimeout, func() (any, error) { return s.h.Jobs(), nil })
 	case "state":
 		return s.state(req.Args)
+	case "snapshot":
+		return s.snapshot()
+	case "restore":
+		return s.restore(req.Args)
 	case "handlers":
 		return registered(), nil
 	case "quit":
@@ -559,4 +585,40 @@ func (s *server) state(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("state %s: %w", a.Name, err)
 	}
 	return v, nil
+}
+
+// snapshot answers with the app's state document. A key that fails to encode is named in the log and
+// left out, so one bad store does not refuse the whole command.
+func (s *server) snapshot() (any, error) {
+	if s.h.Snapshot == nil {
+		return nil, errors.New("snapshot: the app has no snapshot")
+	}
+	v, err := s.ui(cmdTimeout, func() (any, error) { return s.h.Snapshot() })
+	doc, _ := v.([]byte)
+	if len(doc) == 0 {
+		if err == nil {
+			err = errors.New("the app returned no document")
+		}
+		return nil, fmt.Errorf("snapshot: %w", err)
+	}
+	if err != nil {
+		log.Printf("qa: snapshot is incomplete: %v", err)
+	}
+	return json.RawMessage(doc), nil
+}
+
+// restore applies the snapshot document carried in the arguments. The keys that fail are joined in
+// the error; the rest are applied.
+func (s *server) restore(raw json.RawMessage) (any, error) {
+	if s.h.Restore == nil {
+		return nil, errors.New("restore: the app has no restore")
+	}
+	if !json.Valid(raw) || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, errors.New("restore: the arguments must be a snapshot document")
+	}
+	_, err := s.ui(cmdTimeout, func() (any, error) { return nil, s.h.Restore(raw) })
+	if err != nil {
+		return nil, fmt.Errorf("restore: %w", err)
+	}
+	return nil, nil
 }

@@ -1493,6 +1493,7 @@ gowt/qa const ClipboardFile untyped string = "clipboard.json"
 gowt/qa const EnvArtifacts untyped string = "GOWT_QA_ARTIFACTS"
 gowt/qa const EnvData untyped string = "GOWT_QA_DATA"
 gowt/qa const EnvKeep untyped string = "GOWT_QA_KEEP"
+gowt/qa const EnvSnapshot untyped string = "GOWT_QA_SNAPSHOT"
 gowt/qa const EnvSocket untyped string = "GOWT_QA_SOCKET"
 gowt/qa func Class(class string) Selector
 gowt/qa func Doc(text string) Option
@@ -1528,6 +1529,7 @@ gowt/qa/qatest Client.Shot(name string) string
 gowt/qa/qatest Client.ShotOf(name string, sel github.com/haiodo/gowt/qa.Selector) string
 gowt/qa/qatest Client.ShotTitle(name string, title string) string
 gowt/qa/qatest Client.ShotWindow(name string, index int) string
+gowt/qa/qatest Client.Snapshot() []byte
 gowt/qa/qatest Client.State(name string, kv ...any) encoding/json.RawMessage
 gowt/qa/qatest Element.Activate()
 gowt/qa/qatest Element.Check(on bool)
@@ -1560,6 +1562,7 @@ gowt/qa/qatest func Main(m *testing.M, bin string, appArgs ...string)
 gowt/qa/qatest type Client struct
 gowt/qa/qatest type Element struct
 gowt/qa/qatest var RestartPerTest bool
+gowt/qa/qatest var StartFrom []byte
 gowt/rx Derived.Get() T
 gowt/rx Derived.Peek() T
 gowt/rx Reader.Get() T

@@ -73,6 +73,7 @@ GOWT_GUI_TEST=1 go test ./examples/qa
 |---|---|---|
 | `GOWT_QA_SOCKET` | `qatest` | Socket path. The QA build listens only when it is set; without it the build behaves like a normal one. |
 | `GOWT_QA_DATA` | `qatest` | A private empty directory for the app's files. The toolkit does not read it; your app must, via `os.Getenv(qa.EnvData)`, to keep tests away from the user's data. |
+| `GOWT_QA_SNAPSHOT` | `qatest` | File the app restores once at startup, after building the interface; see [Snapshot and restore](#snapshot-and-restore). A missing or broken file is a warning in `app.log`, not a failure. |
 | `GOWT_QA_ARTIFACTS` | you | Directory for screenshots and failure files. Without it a temp directory is made per call. |
 | `GOWT_QA_KEEP` | you | Any value keeps the temp directory of the run (socket, data, `app.log`) after the app stops. |
 | `GOWT_QA_APP` | you | Not read by `qatest`. [qa/qatest/e2e_gui_test.go](../qa/qatest/e2e_gui_test.go) uses it to take a prebuilt binary instead of building one; do the same in your `TestMain` if you need it. |
@@ -307,6 +308,23 @@ The click that starts this job returns after the job and its `Then` have finishe
 - The data directory is `GOWT_QA_DATA`, a new empty temp directory per process, removed when the app stops unless `GOWT_QA_KEEP` is set. An app that stores files in the user's directory will leave test data there; read `qa.EnvData` and use it when set.
 - If a command times out or the connection breaks, the session is marked broken, the test fails, and the next `App(t)` starts a new process.
 - `app.State(name, key, value, ...)` calls a handler from the test and returns its JSON result: `app.State("greeting")`, `app.State("chat", "room", "general")`. Handlers run on the UI thread; use them to read or set model state that has no control on screen, or to seed data.
+
+## Snapshot and restore
+
+A snapshot is one JSON document of the app's stores and of the windows, tabs, trees and scroll views declared with `gowt.Remember` (see [store.md](store.md)). Two protocol commands carry it:
+
+- `snapshot` answers with the document as the result; `app.Snapshot()` returns it as bytes. A value that does not encode is left out and named in `app.log`, so one bad key does not refuse the document.
+- `restore` takes the document as the whole `args` and applies it: `app.Call("restore", json.RawMessage(snap))`. A key the app cannot apply comes back in the error and the rest is applied; keys the document does not name keep their state.
+- `GOWT_QA_SNAPSHOT` names a file with a document the app restores once, after building the interface and before the socket serves. A missing or broken file is a warning in the log; the app starts as usual.
+
+`qatest.StartFrom` starts every app process from a snapshot instead of the `"reset"` handler, so a test begins in the saved state; `RestartPerTest` applies it again for every test:
+
+```go
+app := qatest.App(t)
+app.State("add", "n", 3)
+qatest.StartFrom = app.Snapshot() // the state every later App(t) starts from
+app = qatest.App(t)               // a new process, already holding 3
+```
 
 ## Describing handlers
 

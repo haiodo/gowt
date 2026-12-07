@@ -10,8 +10,9 @@ import (
 
 // Environment of a QA run, set by qatest.
 const (
-	EnvSocket = "GOWT_QA_SOCKET" // unix socket path; a QA build listens only when it is set
-	EnvData   = "GOWT_QA_DATA"   // a private data directory for the app to use instead of the user's
+	EnvSocket   = "GOWT_QA_SOCKET"   // unix socket path; a QA build listens only when it is set
+	EnvData     = "GOWT_QA_DATA"     // a private data directory for the app to use instead of the user's
+	EnvSnapshot = "GOWT_QA_SNAPSHOT" // a snapshot file the app restores once after building its interface
 )
 
 // Environment of the test process, read by qatest.

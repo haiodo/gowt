@@ -16,18 +16,23 @@ import (
 
 // session is one running QA build of the app and the connection to it.
 type session struct {
-	cmd     *exec.Cmd
-	exited  chan struct{}
-	dir     string // data directory and app.log live here
-	sockDir string // the socket, in a directory with a short path
-	data    string // the app's data directory
-	c       *client.Client
-	startAt time.Time
+	cmd      *exec.Cmd
+	exited   chan struct{}
+	dir      string // data directory and app.log live here
+	sockDir  string // the socket, in a directory with a short path
+	data     string // the app's data directory
+	c        *client.Client
+	startAt  time.Time
+	snapshot []byte // the document the app restored at startup, if any
 }
 
 const launchTimeout = 30 * time.Second
 
-func launch(binary string, args []string) (*session, error) {
+// snapshotFile sits in the app's private data directory and holds the document qatest.StartFrom sets;
+// the app reads it from GOWT_QA_SNAPSHOT and never has to know the name.
+const snapshotFile = "qatest-snapshot.json"
+
+func launch(binary string, args []string, snapshot []byte) (*session, error) {
 	bin, err := filepath.Abs(binary)
 	if err != nil {
 		return nil, err
@@ -52,11 +57,18 @@ func launch(binary string, args []string) (*session, error) {
 	defer logf.Close()
 	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(), qa.EnvSocket+"="+sock, qa.EnvData+"="+data)
+	if len(snapshot) > 0 {
+		path := filepath.Join(data, snapshotFile)
+		if err := os.WriteFile(path, snapshot, 0o600); err != nil {
+			return nil, fmt.Errorf("write the snapshot: %w", err)
+		}
+		cmd.Env = append(cmd.Env, qa.EnvSnapshot+"="+path)
+	}
 	cmd.Stdout, cmd.Stderr = logf, logf
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w", bin, err)
 	}
-	s := &session{cmd: cmd, exited: make(chan struct{}), dir: dir, sockDir: sockDir, data: data, startAt: time.Now()}
+	s := &session{cmd: cmd, exited: make(chan struct{}), dir: dir, sockDir: sockDir, data: data, startAt: time.Now(), snapshot: snapshot}
 	go func() { cmd.Wait(); close(s.exited) }()
 	opts := client.Options{LogPath: logPath, Exited: s.exited}
 	deadline := time.Now().Add(launchTimeout)

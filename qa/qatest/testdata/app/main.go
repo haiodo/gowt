@@ -49,7 +49,7 @@ func main() {
 		})
 		vetoClose := false
 		note := func(format string, a ...any) { events = append(events, fmt.Sprintf(format, a...)) }
-		clicks := rx.New(0)
+		clicks := gowt.NewStore("fixture.clicks", 0)
 		off := rx.New(0)
 		name := rx.New("")
 		agree := rx.New(false)

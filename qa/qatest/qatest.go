@@ -14,6 +14,7 @@
 package qatest
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -29,6 +30,11 @@ import (
 // RestartPerTest starts a fresh app for every App(t) instead of calling the app's "reset" handler.
 // Set it in TestMain before Main.
 var RestartPerTest bool
+
+// StartFrom is a snapshot (gowt.Snapshot) every app process starts from instead of its "reset"
+// handler: the app writes it to its private data directory and restores it once, after building the
+// interface. Set it before App(t); changing it restarts the app, RestartPerTest or not.
+var StartFrom []byte
 
 var (
 	binary string
@@ -54,18 +60,20 @@ type Client struct {
 }
 
 // App returns the app of the package, started if this is the first call, after the app's "reset"
-// handler (qa.Handle("reset", ...)) has run. Without such a handler the state carries over.
+// handler (qa.Handle("reset", ...)) has run. Without such a handler the state carries over. With
+// StartFrom set, a started process restores that snapshot instead and no handler runs, so the tests
+// start from the saved state; a restart keeps it.
 func App(t testing.TB) *Client {
 	t.Helper()
 	if binary == "" {
 		t.Fatalf("qatest: App called without Main in TestMain")
 	}
-	if cur != nil && (RestartPerTest || cur.broken() != nil) {
+	if cur != nil && (RestartPerTest || cur.broken() != nil || !bytes.Equal(cur.snapshot, StartFrom)) {
 		cur.stop()
 		cur = nil
 	}
 	if cur == nil {
-		s, err := launch(binary, args)
+		s, err := launch(binary, args, StartFrom)
 		if err != nil {
 			t.Fatalf("qatest: %v", err)
 		}
@@ -76,8 +84,10 @@ func App(t testing.TB) *Client {
 	if _, err := c.s.call("dialogs", map[string]bool{"clear": true}, 15*time.Second); err != nil {
 		t.Fatalf("qatest: clear dialogs: %v", err)
 	}
-	if _, err := c.s.call("state", map[string]any{"name": "reset"}, 15*time.Second); err != nil && !strings.Contains(err.Error(), `no handler "reset"`) {
-		t.Fatalf("qatest: reset: %v", err)
+	if len(StartFrom) == 0 {
+		if _, err := c.s.call("state", map[string]any{"name": "reset"}, 15*time.Second); err != nil && !strings.Contains(err.Error(), `no handler "reset"`) {
+			t.Fatalf("qatest: reset: %v", err)
+		}
 	}
 	t.Cleanup(c.saveOnFailure)
 	return c
@@ -220,6 +230,13 @@ func (c *Client) State(name string, kv ...any) json.RawMessage {
 		m[k] = kv[i+1]
 	}
 	return c.must("state", map[string]any{"name": name, "args": m})
+}
+
+// Snapshot returns the app's state document: the stores and the remembered windows, tabs, trees and
+// scroll positions. StartFrom set to it makes the next app process start from this state.
+func (c *Client) Snapshot() []byte {
+	c.t.Helper()
+	return []byte(c.must("snapshot", nil))
 }
 
 // Shot saves a PNG of the first window as <name>.png in the artifact directory and returns its path.

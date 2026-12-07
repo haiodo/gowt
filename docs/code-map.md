@@ -253,7 +253,7 @@ Packages: `qa`, `qa/client`, `qa/qatest`, `internal/qatree`, `internal/qaview`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
-| QA server, handlers, dialog, snapshot | `qa/qa.go`, `qa/server.go`, `qa/reg.go`, `qa/dialog.go`, `qa/off.go` | `qa/qatest/` client | `qa/` via `make qa-check`, `qa/qatest/snapshot_gui_test.go`, `qatree_*_gui_test.go` | [qa.md](qa.md), `examples/qa` |
+| QA server, handlers, dialog, snapshot, CPU profile | `qa/qa.go`, `qa/server.go`, `qa/reg.go`, `qa/dialog.go`, `qa/off.go` | `qa/qatest/` client | `qa/` via `make qa-check`, `qa/profile_test.go`, `qa/qatest/snapshot_gui_test.go`, `qa/qatest/profile_test.go`, `qatree_*_gui_test.go` | [qa.md](qa.md), `examples/qa` |
 | Widget tree dump and actions | `internal/qatree/` | `internal/qatree/act_{darwin,other}.go`, `internal/qatree/act_drag.go` | `internal/qatree/qatree_test.go`, `internal/qatree/types_test.go` | [qa.md](qa.md) |
 | On-screen QA overlay | `internal/qaview/qaview.go` | - | `look/focus_qa_gui_test.go`, `look/toolbar_qa_gui_test.go` | [qa.md](qa.md) |
 | MCP bridge for an agent | `tooling/gowtmcp/` | - | `tooling/gowtmcp/tools_test.go`, `tooling/gowtmcp/record_test.go` | [qa.md](qa.md) |

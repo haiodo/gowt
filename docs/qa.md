@@ -9,7 +9,7 @@ The QA driver lets a `go test` process use your app like a user: type into field
 ## How it works
 
 - You build the app a second time with `-tags gowtqa`. That build contains a small server. `gowt.Run` starts it when the environment variable `GOWT_QA_SOCKET` is set.
-- The test process (package `qa/qatest`) starts the QA build, connects to its socket and sends JSON commands: dump, find, act, settle, shot, state, jobs. On Windows, where a unix socket may not be available, the app listens on `127.0.0.1` with a random token and writes the address next to the socket path.
+- The test process (package `qa/qatest`) starts the QA build, connects to its socket and sends JSON commands: dump, find, act, settle, shot, profile, state, jobs. On Windows, where a unix socket may not be available, the app listens on `127.0.0.1` with a random token and writes the address next to the socket path.
 - The protocol itself is spoken by package [`qa/client`](../qa/client): it dials the socket, sends one command and returns its raw answer, with no `testing` and no toolkit. `qatest` is the testing layer on top of it - assertions, artifacts and the app process - so a program that is not a test, an MCP bridge for the app for example, drives the same app with `qa/client`.
 - Input is semantic, not synthetic. `Click` runs the control's own selection event, `Type` sends key events and sets the text one character at a time. No mouse or keyboard event goes through the operating system, so the test does not move your cursor and does not need the app to have the focus.
 - On macOS and Windows the QA build opens windows without activating them, so a test run does not steal the focus from what you are doing. On Linux windows open normally.
@@ -280,6 +280,8 @@ settle: not quiet after 5s: waiting: nothing queued; the dump kept changing
 
 The second form means the UI never stopped changing, for example a clock label. Stop such updates in the QA build or in `reset`.
 
+`act` and `settle` answer with `{"settle_ms": 412}`: the milliseconds the wait itself took, apart from the action. `commands.log` repeats it as a `<cmd> took 412ms to settle` line under the command, so a report tells a slow action from a slow settle.
+
 Tests should not sleep. `app.Eventually` (see Actions) is for the rare condition outside the app; for the app's own work, make the app tell the driver about it:
 
 | Work | Wrap it in | Waited for |
@@ -347,10 +349,23 @@ The `handlers` command of the server answers `[{"name": "reset", "doc": "...", "
 |---|---|
 | `failure.png` | screenshot of the first window |
 | `dump.json` | the full control tree |
-| `commands.log` | every command sent, with arguments, result or error, and time taken |
+| `commands.log` | every command sent, with arguments, result or error, and time taken; a command that waited for the app also has a `<cmd> took <ms>ms to settle` line |
 | `app.log` | the app's stdout and stderr, whole: a crash prints its cause before the goroutines |
+| `<name>.pprof` | a CPU profile the test recorded with `StartProfile`, see below |
 
 If the connection to the app is already lost, the screenshot and the dump are skipped and the log files are still written.
+
+### CPU profile
+
+`app.StartProfile("send")` starts a CPU profile of the app and returns the function that stops it and returns its path:
+
+```go
+stop := app.StartProfile("send") // <artifact dir>/send.pprof
+app.Find(qa.ID("send")).Click()  // the click and the settle after it
+path := stop()                   // go tool pprof -top path, or -http=:0 for the browser view
+```
+
+The profile runs on the app's own process from the start command to the stop, so it covers the action and the quiet that follows it: a slow layout, a timer, a job that settles late. The file goes to the test's artifact directory, and a profile the test forgot to stop is stopped when the test ends, so a failed test has it too. Over the protocol the command is `profile`: `{"path": "/abs/send.pprof"}` starts it, `{"stop": true}` ends it and answers `{"path": "...", "ms": 1400}`. The app never picks the file: a relative path is refused, since the app does not run in the test's directory. Both calls run on the UI thread, so the profile starts at the point the test chose and two starts cannot overlap.
 
 ## Driving the app from an MCP client
 

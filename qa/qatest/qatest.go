@@ -57,6 +57,9 @@ func Main(m *testing.M, bin string, appArgs ...string) {
 type Client struct {
 	t testing.TB
 	s *session
+	// profile is the file of the CPU profile that runs now, "" when none: StartProfile sets it and
+	// the stop it returns, or the end of the test, clears it.
+	profile string
 }
 
 // App returns the app of the package, started if this is the first call, after the app's "reset"
@@ -341,6 +344,53 @@ func (c *Client) saveOnFailure() {
 		os.WriteFile(filepath.Join(dir, "app.log"), b, 0o644)
 	}
 	c.t.Logf("qatest: artifacts of the failed test in %s %s", dir, strings.Join(notes, "; "))
+}
+
+// StartProfile starts a CPU profile of the app and returns the function that stops it: the profile
+// covers what the test does between the two calls, an action and its settle included,
+//
+//	stop := app.StartProfile("send")
+//	app.Find(qa.ID("send")).Click() // the click and the quiet after it
+//	path := stop()                  // <artifact dir>/send.pprof, for: go tool pprof -top path
+//
+// The file goes to the artifact directory of the test, $GOWT_QA_ARTIFACTS/<test name>. A profile the
+// test never stops is stopped when the test ends, so a failed test has it among its artifacts too.
+func (c *Client) StartProfile(name string) func() string {
+	c.t.Helper()
+	path := filepath.Join(c.artifactDir(), name+".pprof")
+	if _, err := c.Call("profile", map[string]any{"path": path}); err != nil {
+		c.t.Fatalf("qatest: start the profile %s: %v", path, err)
+	}
+	c.profile = path
+	c.t.Cleanup(func() {
+		if c.profile == "" {
+			return
+		}
+		c.stopProfile() // a profile the test left running ends with it, so the artifacts carry it
+	})
+	return c.stopProfile
+}
+
+// stopProfile ends the running CPU profile and returns the file the app wrote; "" when none runs.
+func (c *Client) stopProfile() string {
+	if c.profile == "" {
+		return ""
+	}
+	path := c.profile
+	c.profile = ""
+	r, err := c.Call("profile", map[string]any{"stop": true})
+	if err != nil {
+		c.t.Fatalf("qatest: stop the profile %s: %v", path, err)
+	}
+	var res struct {
+		Path string `json:"path"`
+		MS   int64  `json:"ms"`
+	}
+	if err := json.Unmarshal(r, &res); err == nil && res.Path != "" {
+		path = res.Path
+	}
+	c.t.Logf("qatest: profile %s: %dms", path, res.MS)
+	return path
 }
 
 // Element is the control a selector picks, looked up again on every call.

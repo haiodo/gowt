@@ -4,7 +4,8 @@
 // testing layer on top: assertions, artifacts and the app process.
 //
 // A build with -tags gowtqa and GOWT_QA_SOCKET set serves the commands ping, windows, dump, find,
-// act, settle, answer, dialogs, shot, jobs, state, snapshot, restore and quit. Dial connects to it.
+// act, settle, answer, dialogs, shot, profile, jobs, state, snapshot, restore and quit. Dial connects
+// to it.
 package client
 
 import (
@@ -139,10 +140,27 @@ func (c *Client) Call(cmd string, args any, timeout time.Duration) (json.RawMess
 		status = "error: " + resp.Error
 	}
 	c.log = append(c.log, fmt.Sprintf("%s %s %s -> %s (%v)", start.Format("15:04:05.000"), cmd, raw, status, took))
+	if resp.OK {
+		if ms, ok := settleMS(resp.Result); ok {
+			c.log = append(c.log, fmt.Sprintf("%s %s took %dms to settle", start.Add(took).Format("15:04:05.000"), cmd, ms))
+		}
+	}
 	if !resp.OK {
 		return nil, errors.New(resp.Error)
 	}
 	return resp.Result, nil
+}
+
+// settleMS reads the time a command spent waiting for the app to go quiet: "act" and "settle" report
+// it as settle_ms in their result, and no other command has it.
+func settleMS(raw json.RawMessage) (int64, bool) {
+	var res struct {
+		SettleMS *int64 `json:"settle_ms"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &res) != nil || res.SettleMS == nil {
+		return 0, false
+	}
+	return *res.SettleMS, true
 }
 
 // Broken is the error that poisoned the connection, a timeout or a lost one; nil while it still
@@ -154,7 +172,9 @@ func (c *Client) Broken() error {
 }
 
 // Log is the commands sent on this connection and their outcome, one per line, each starting with
-// the time it was sent: what a failure report carries.
+// the time it was sent. A command that waited for the app to go quiet has a second line, "<cmd> took
+// <ms>ms to settle", so the action and the settle after it are told apart: what a failure report
+// carries.
 func (c *Client) Log() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

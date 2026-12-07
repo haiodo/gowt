@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"runtime/pprof"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,14 @@ type server struct {
 	writes   sync.WaitGroup
 	writeMu  sync.Mutex
 	writeErr error
+
+	// prof is the CPU profile a test is recording. Starting and stopping it run on the UI thread,
+	// which serialises them, so no lock guards these fields.
+	prof struct {
+		f       *os.File
+		path    string
+		started time.Time
+	}
 }
 
 // Start serves in the background on the socket named by GOWT_QA_SOCKET; without it Start does nothing.
@@ -212,13 +221,16 @@ func (s *server) run(req request) (v any, err error) {
 				return nil, fmt.Errorf("settle: %w", err)
 			}
 		}
-		return nil, errors.Join(s.settle(durationMS(a.TimeoutMS, settleTimeout)), takeDialogFailures())
+		v, err := s.settled(durationMS(a.TimeoutMS, settleTimeout))
+		return v, errors.Join(takeDialogFailures(), err)
 	case "answer":
 		return nil, answerCmd(req.Args)
 	case "dialogs":
 		return dialogsCmd(req.Args)
 	case "shot":
 		return s.shot(req.Args)
+	case "profile":
+		return s.profile(req.Args)
 	case "jobs":
 		return s.ui(cmdTimeout, func() (any, error) { return s.h.Jobs(), nil })
 	case "state":
@@ -230,6 +242,9 @@ func (s *server) run(req request) (v any, err error) {
 	case "handlers":
 		return registered(), nil
 	case "quit":
+		if s.prof.f != nil {
+			_, _ = s.stopProfile() // a file left open would hold half a profile
+		}
 		return nil, nil
 	}
 	return nil, fmt.Errorf("unknown command %q", req.Cmd)
@@ -319,11 +334,22 @@ func (s *server) act(raw json.RawMessage) (any, error) {
 	_, err := s.ui(cmdTimeout, func() (any, error) {
 		return nil, qatree.Act(s.h.Display, a.Selector, a.Action, a.Args)
 	})
+	var v any
 	if err == nil && (a.Settle == nil || *a.Settle) {
-		err = s.settle(durationMS(a.TimeoutMS, settleTimeout))
+		v, err = s.settled(durationMS(a.TimeoutMS, settleTimeout))
 	}
 	// A dialog without a scripted answer was cancelled; that is the cause of whatever else went wrong.
-	return nil, errors.Join(takeDialogFailures(), err)
+	return v, errors.Join(takeDialogFailures(), err)
+}
+
+// settled waits for the app to go quiet and answers with the milliseconds that took: the action and
+// the quiet after it are told apart in the log qa/client keeps.
+func (s *server) settled(timeout time.Duration) (any, error) {
+	started := time.Now()
+	if err := s.settle(timeout); err != nil {
+		return nil, err
+	}
+	return map[string]int64{"settle_ms": time.Since(started).Milliseconds()}, nil
 }
 
 // settle flushes until nothing is pending and two dumps in a row are equal. Pending includes the
@@ -621,4 +647,77 @@ func (s *server) restore(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("restore: %w", err)
 	}
 	return nil, nil
+}
+
+// profileArgs say what the "profile" command does: Path starts a CPU profile that is written there,
+// Stop ends the running one and answers with its file. The path is the test's: the app does not pick
+// one, since its working directory is not the test's.
+type profileArgs struct {
+	Path string `json:"path"`
+	Stop bool   `json:"stop"`
+}
+
+// profile starts or stops the CPU profile of the app. pprof samples the whole process, so the window
+// from the start to the stop covers the action a test sends next and the settle that follows it.
+func (s *server) profile(raw json.RawMessage) (any, error) {
+	var a profileArgs
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &a); err != nil {
+			return nil, fmt.Errorf("profile: %w", err)
+		}
+	}
+	switch {
+	case a.Path != "" && a.Stop:
+		return nil, errors.New(`profile: "path" starts a profile and "stop" ends one; give one of them`)
+	case a.Stop:
+		return s.stopProfile()
+	case a.Path == "":
+		return nil, errors.New(`profile: no path: give the absolute path of the file to write, under the test's artifact directory`)
+	case !filepath.IsAbs(a.Path):
+		return nil, fmt.Errorf("profile: path %q is relative: the app does not run in the test's directory", a.Path)
+	}
+	// Both run through ui: the profile is process-wide, so the UI thread, which does one thing at a
+	// time anyway, keeps two starts apart and puts the start at a point the test chose.
+	_, err := s.ui(cmdTimeout, func() (any, error) {
+		if s.prof.f != nil {
+			return nil, fmt.Errorf("a profile started %v ago is still writing %s", time.Since(s.prof.started).Round(time.Millisecond), s.prof.path)
+		}
+		f, err := os.Create(a.Path)
+		if err != nil {
+			return nil, err
+		}
+		if err := pprof.StartCPUProfile(f); err != nil {
+			f.Close()
+			return nil, err
+		}
+		s.prof.f, s.prof.path, s.prof.started = f, a.Path, time.Now()
+		return nil, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("profile: %w", err)
+	}
+	return map[string]string{"path": a.Path}, nil
+}
+
+// stopProfile ends the running profile and answers its path and the milliseconds it covered. It runs
+// on the UI thread like the start: pprof.StopCPUProfile flushes the samples before it returns, and the
+// file is closed after them.
+func (s *server) stopProfile() (any, error) {
+	v, err := s.ui(cmdTimeout, func() (any, error) {
+		if s.prof.f == nil {
+			return nil, errors.New("no CPU profile is running")
+		}
+		path, took := s.prof.path, time.Since(s.prof.started)
+		pprof.StopCPUProfile()
+		err := s.prof.f.Close()
+		s.prof.f, s.prof.path = nil, ""
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"path": path, "ms": took.Milliseconds()}, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("profile: %w", err)
+	}
+	return v, nil
 }

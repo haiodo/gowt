@@ -188,3 +188,44 @@ func TestShotPNG(t *testing.T) {
 		t.Error("ShotPNG of a bad payload = nil error")
 	}
 }
+
+// TestCallLogsSettle checks the extra log line of a command that waited for the app to go quiet: the
+// time to quiet next to the time of the whole call, so the action and the settle are told apart.
+func TestCallLogsSettle(t *testing.T) {
+	l, sock := listenFake(t)
+	serveApp(t, l, func(i int, req Request) Response {
+		switch req.Cmd {
+		case "act":
+			return Response{ID: req.ID, OK: true, Result: json.RawMessage(`{"settle_ms":396}`)}
+		case "settle":
+			return Response{ID: req.ID, Error: "settle: not quiet after 5s: waiting: 1 timer"}
+		}
+		return Response{ID: req.ID, OK: true}
+	})
+	c, err := Dial(sock, Options{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close()
+
+	for _, cmd := range []string{"act", "dump"} {
+		if _, err := c.Call(cmd, map[string]string{"action": "click"}, 5*time.Second); err != nil {
+			t.Fatalf("%s: %v", cmd, err)
+		}
+	}
+	// A settle that failed has no time to quiet to report, and the log keeps its error line.
+	if _, err := c.Call("settle", nil, 5*time.Second); err == nil {
+		t.Fatal("settle of a fake that refuses it: err = nil")
+	}
+
+	log := c.Log()
+	if n := strings.Count(log, "took 396ms to settle"); n != 1 {
+		t.Errorf("Log() = %q, want one settle line for the one command that reported it", log)
+	}
+	if !strings.Contains(log, "act took 396ms to settle") {
+		t.Errorf("Log() = %q, want the time to quiet after act", log)
+	}
+	if strings.Contains(log, "dump took") {
+		t.Errorf("Log() = %q, want no settle line for a command without settle_ms", log)
+	}
+}

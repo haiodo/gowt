@@ -34,8 +34,11 @@ func main() {
 		w.Show()
 
 		// A no-op without -tags gowtqa. qatest calls "reset" before every test.
-		qa.Handle("reset", func(qa.Args) error { greeting.Set(""); return nil })
-		qa.HandleValue("greeting", func(qa.Args) (any, error) { return greeting.Get(), nil })
+		qa.Handle("reset", func(a qa.Args) error { greeting.Set(a.String("greeting")); return nil },
+			qa.Doc("Return the window to its start state; tests call it before each test."),
+			qa.Param{Name: "greeting", Doc: "the greeting to start with, empty by default", Type: "string"})
+		qa.HandleValue("greeting", func(qa.Args) (any, error) { return greeting.Get(), nil },
+			qa.Doc("Read the greeting the window shows."))
 	})
 	if err != nil {
 		log.Fatal(err)

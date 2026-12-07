@@ -1396,6 +1396,9 @@ gowt/qa Dialog.Reply field any
 gowt/qa Dialog.Save field bool
 gowt/qa Dialog.Title field string
 gowt/qa Dialog.Unanswered field bool
+gowt/qa Handler.Doc field string
+gowt/qa Handler.Name field string
+gowt/qa Handler.Params field []Param
 gowt/qa Job.Background field bool
 gowt/qa Job.Done field int
 gowt/qa Job.ElapsedMS field int64
@@ -1415,6 +1418,10 @@ gowt/qa Node.Selected field []int
 gowt/qa Node.Text field string
 gowt/qa Node.Value field string
 gowt/qa Node.Visible field bool
+gowt/qa Param.Doc field string
+gowt/qa Param.Example field any
+gowt/qa Param.Name field string
+gowt/qa Param.Type field string
 gowt/qa PinchEvent.Magnification field float64
 gowt/qa PinchEvent.Mods field string
 gowt/qa PinchEvent.Phase field string
@@ -1448,16 +1455,20 @@ gowt/qa const EnvData untyped string = "GOWT_QA_DATA"
 gowt/qa const EnvKeep untyped string = "GOWT_QA_KEEP"
 gowt/qa const EnvSocket untyped string = "GOWT_QA_SOCKET"
 gowt/qa func Class(class string) Selector
-gowt/qa func Handle(name string, fn func(args Args) error)
-gowt/qa func HandleValue(name string, fn func(args Args) (any, error))
+gowt/qa func Doc(text string) Option
+gowt/qa func Handle(name string, fn func(args Args) error, opts ...Option)
+gowt/qa func HandleValue(name string, fn func(args Args) (any, error), opts ...Option)
 gowt/qa func ID(id string) Selector
 gowt/qa func NewArgs(raw encoding/json.RawMessage) (Args, error)
 gowt/qa func Text(text string) Selector
 gowt/qa type Args struct
 gowt/qa type Clipboard struct
 gowt/qa type Dialog struct
+gowt/qa type Handler struct
 gowt/qa type Job struct
 gowt/qa type Node struct
+gowt/qa type Option
+gowt/qa type Param struct
 gowt/qa type PinchEvent struct
 gowt/qa type PointerEvent struct
 gowt/qa type ScrollEvent struct

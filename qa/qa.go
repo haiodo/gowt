@@ -54,6 +54,39 @@ func (a Args) Decode(key string, v any) error {
 	return json.Unmarshal(raw, v)
 }
 
+// Option describes a handler for whoever drives the app: Doc and Param. Handle and HandleValue take
+// any number of them; without -tags gowtqa they do nothing, as the handlers do.
+type Option interface{ option() }
+
+type docOption string
+
+func (docOption) option() {}
+
+// Doc is an option to Handle and HandleValue: text is the description of the handler, as a listing of
+// the app's state handlers reports it.
+func Doc(text string) Option { return docOption(text) }
+
+// Param is an option to Handle and HandleValue, and what the "handlers" command reports: one argument
+// the handler reads. Name is the key of Args, Doc says what the value means; Type and Example are
+// optional hints for the test writer, a type name such as "string" or "int" and a value the handler
+// takes.
+type Param struct {
+	Name    string `json:"name"`
+	Doc     string `json:"doc,omitempty"`
+	Type    string `json:"type,omitempty"`
+	Example any    `json:"example,omitempty"`
+}
+
+func (Param) option() {}
+
+// Handler is one handler that Handle registered, as the "handlers" command reports it: the name
+// app.State takes, the Doc text and the Params, in the order they were given.
+type Handler struct {
+	Name   string  `json:"name"`
+	Doc    string  `json:"doc,omitempty"`
+	Params []Param `json:"params,omitempty"`
+}
+
 // Selector picks controls; it mirrors internal/qatree.Selector, which the client cannot import
 // without linking the toolkit. An empty field matches anything.
 type Selector struct {

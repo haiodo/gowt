@@ -308,6 +308,18 @@ The click that starts this job returns after the job and its `Then` have finishe
 - If a command times out or the connection breaks, the session is marked broken, the test fails, and the next `App(t)` starts a new process.
 - `app.State(name, key, value, ...)` calls a handler from the test and returns its JSON result: `app.State("greeting")`, `app.State("chat", "room", "general")`. Handlers run on the UI thread; use them to read or set model state that has no control on screen, or to seed data.
 
+## Describing handlers
+
+A handler can say what it sets and which arguments it reads. `qatest` does not use the text; a tool that drives the app does: a bridge over `qa/client` lists the handlers and offers each as a tool, so an agent knows what `app.State(...)` changes and what to pass. `qa.Doc` describes the handler, `qa.Param` one argument; `Type` and `Example` are optional hints. The test still calls `app.State` as before.
+
+```go
+qa.Handle("reset", func(a qa.Args) error { greeting.Set(a.String("greeting")); return nil },
+	qa.Doc("Return the window to its start state; tests call it before each test."),
+	qa.Param{Name: "greeting", Doc: "the greeting to start with, empty by default", Type: "string"})
+```
+
+The `handlers` command of the server answers `[{"name": "reset", "doc": "...", "params": [{"name": "greeting", "doc": "...", "type": "string"}]}]`, sorted by name, with the empty fields left out; a handler registered without options is just its name. [`examples/qa`](../examples/qa) is the sample.
+
 ## Screenshots and artifacts
 
 - `app.Shot("name")` saves `name.png` of the first window, open popovers included, and returns the path. For another window call `app.Call("shot", map[string]any{"window": 1})`. Before the capture the shot asks every `gfx/view` view in that window for a frame and waits, for at most 3 s, until one came and no tile is queued or being drawn, so a camera change made just before shows. A view that animates all the time is captured as it is after 3 s. On macOS the view capture leaves out CALayer content, so the shot draws the view's tile layers over it from the compositor's own images (no window server, no screen recording permission).

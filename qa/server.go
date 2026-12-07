@@ -201,6 +201,8 @@ func (s *server) run(req request) (v any, err error) {
 		return s.ui(cmdTimeout, func() (any, error) { return s.h.Jobs(), nil })
 	case "state":
 		return s.state(req.Args)
+	case "handlers":
+		return registered(), nil
 	case "quit":
 		return nil, nil
 	}

@@ -112,6 +112,7 @@ Start at [docs/README.md](docs/README.md). The public development plan is in [RO
 | Icons | [icons](docs/icons.md) | [icons](examples/icons) |
 | Web view | [webview-browser](docs/webview-browser.md) | [webview](examples/webview) |
 | Testing with the QA driver | [qa](docs/qa.md) | [qa](examples/qa) |
+| Editing an app while it runs (live reload) | [live-reload](docs/live-reload.md) | [livereload](examples/livereload) |
 
 SWT port, for porting SWT and JFace code (apps and the examples above do not use it):
 

@@ -69,6 +69,7 @@ Four ideas carry the whole API:
 | Look check: realistic apps on all three OSes | [look-check.md](look-check.md) | [`examples/apps`](../examples/apps) |
 | Platform notes and known gaps | [platforms.md](platforms.md) | - |
 | Testing an app with the QA driver | [qa.md](qa.md) | [`examples/qa`](../examples/qa) |
+| Editing an app while it runs: live reload | [live-reload.md](live-reload.md) | [`examples/livereload`](../examples/livereload) |
 
 ## SWT port
 

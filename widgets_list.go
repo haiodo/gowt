@@ -716,6 +716,9 @@ func (t *TreeView) Edit(n *Node, onCommit func(string), onCancel func()) {
 	text := swt.NewText(t.t, swt.SINGLE)
 	text.SetText(n.Text())
 	text.SetFont(t.t.GetFont())
+	// The editor covers the row, and a tree row draws the tree's background: give the field that
+	// background, or the native one of a text field shows as a block on the row.
+	text.SetBackgroundWithColor(t.t.GetBackground())
 	centreField(text)
 	setAccessibleLabel(&text.Control, "Edit "+n.Text())
 	editor := swt.NewTreeEditor(t.t)

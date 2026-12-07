@@ -1,6 +1,7 @@
 package gowt
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"structs"
@@ -21,11 +22,17 @@ func TestTreeEditTextCentred(t *testing.T) {
 	onMain(func() {
 		err := Run(func(app *App) {
 			app.OnError(func(err error) { t.Error(err) })
+			// Light, because the centring check below looks for the dark text of the value, and the
+			// tree tint is a light colour.
+			app.SetAppearance(AppearanceLight)
 			w := app.Window("Tree editing")
 			var tree *TreeView
 			w.Add(Tree(Ref(&tree), Grow()))
 			w.SetSize(400, 300)
 			node := tree.Node("Bars")
+			// A tree colour of its own: the default one is the white a text field has too, so the
+			// field's own background would go unnoticed.
+			tree.SetBackground(RGB{R: 240, G: 250, B: 230})
 			w.Show()
 			app.After(200*time.Millisecond, func() {
 				defer w.Close()
@@ -69,6 +76,29 @@ func TestTreeEditTextCentred(t *testing.T) {
 				}
 				if centre := (top + bottom) / 2; math.Abs(centre-float64(bounds.Height)/2) > 1.5 {
 					t.Errorf("text rows %v..%v (centre %v) in a row of %v: not centred", top, bottom, centre, bounds.Height)
+				}
+				// The editor covers the row it edits, so the row shows only through the field: the
+				// field's background must be the one the tree paints its rows with. A row has no colour
+				// of its own - SWT draws the tree's background there - so the tree's is the row's. Both
+				// views are cached the same way, so the colour profile affects them alike; the 2/255
+				// tolerance is the rounding of the 8-bit cache.
+				treeArea := tree.t.View.Bounds()
+				treeRep := tree.t.View.BitmapImageRepForCachingDisplayInRect(treeArea)
+				tree.t.View.CacheDisplayInRect(treeArea, treeRep)
+				treeScale := cocoa.BackingScale(tree.t.View)
+				// The row is at the top: the bottom of the tree is background, the edges carry the border.
+				treeBG := treeRep.ColorAtX(treeRep.PixelsWide()/2, treeRep.PixelsHigh()-int64(6*treeScale))
+				// The value is at the left of the row and "Bars" is short, so the right end of the
+				// field holds its background alone, also clear of the field's border.
+				fieldBG := rep.ColorAtX(rep.PixelsWide()-int64(6*scale), rep.PixelsHigh()/2)
+				rgb := func(c *cocoa.NSColor) string {
+					return fmt.Sprintf("rgb(%.0f,%.0f,%.0f)", 255*c.RedComponent(), 255*c.GreenComponent(), 255*c.BlueComponent())
+				}
+				off := func(field, tree float64) float64 { return math.Abs(field-tree) * 255 }
+				if off(fieldBG.RedComponent(), treeBG.RedComponent()) > 2 ||
+					off(fieldBG.GreenComponent(), treeBG.GreenComponent()) > 2 ||
+					off(fieldBG.BlueComponent(), treeBG.BlueComponent()) > 2 {
+					t.Errorf("editor background %s, tree background %s: the editor must not stand out from the row", rgb(fieldBG), rgb(treeBG))
 				}
 			})
 		})

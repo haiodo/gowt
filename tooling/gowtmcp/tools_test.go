@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"go/parser"
+	"go/token"
 	"net"
 	"os"
 	"path/filepath"
@@ -421,7 +423,7 @@ func TestToolList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"act", "dialogs", "jobs", "screenshot", "settle", "snapshot", "state"}
+	want := []string{"act", "dialogs", "expect_checked", "expect_text", "expect_visible", "jobs", "screenshot", "settle", "snapshot", "state", "test_source"}
 	var got []string
 	for _, tool := range res.Tools {
 		got = append(got, tool.Name)
@@ -442,6 +444,153 @@ func TestToolList(t *testing.T) {
 	}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("tools %q, want %q", got, want)
+	}
+}
+
+func TestToolExpectText(t *testing.T) {
+	f := newFakeApp(t)
+	f.nodes = sampleTree()
+	cs := session(t, f.connect(t))
+
+	res := callTool(t, cs, "expect_text", map[string]any{
+		"selector": map[string]any{"id": "name"},
+		"text":     "Ada",
+	})
+	if res.IsError {
+		t.Fatalf("expect_text is an error: %s", texts(t, res))
+	}
+	if got, want := texts(t, res), "Text value \"Ada\": text \"Ada\"\n"; got != want {
+		t.Errorf("expect_text text %q, want %q", got, want)
+	}
+	if got := f.take(); len(got) != 1 || got[0].cmd != "dump" {
+		t.Errorf("commands %v, want one dump", got)
+	}
+
+	res = callTool(t, cs, "expect_text", map[string]any{
+		"selector": map[string]any{"id": "name"},
+		"text":     "Bob",
+	})
+	if !res.IsError {
+		t.Errorf("expect_text of the wrong text is not an error: %s", texts(t, res))
+	}
+}
+
+func TestToolExpectVisible(t *testing.T) {
+	f := newFakeApp(t)
+	f.nodes = sampleTree()
+	cs := session(t, f.connect(t))
+
+	if res := callTool(t, cs, "expect_visible", map[string]any{"selector": map[string]any{"id": "ok"}}); res.IsError {
+		t.Fatalf("expect_visible of a visible control is an error: %s", texts(t, res))
+	}
+	if res := callTool(t, cs, "expect_visible", map[string]any{
+		"selector": map[string]any{"id": "ok"},
+		"visible":  false,
+	}); !res.IsError {
+		t.Errorf("expect_visible of the wrong flag is not an error: %s", texts(t, res))
+	}
+}
+
+func TestToolExpectChecked(t *testing.T) {
+	f := newFakeApp(t)
+	f.nodes = sampleTree()
+	cs := session(t, f.connect(t))
+
+	if res := callTool(t, cs, "expect_checked", map[string]any{
+		"selector": map[string]any{"id": "ok"},
+		"checked":  false,
+	}); res.IsError {
+		t.Fatalf("expect_checked of an unchecked control is an error: %s", texts(t, res))
+	}
+	res := callTool(t, cs, "expect_checked", map[string]any{
+		"selector": map[string]any{"id": "ok"},
+		"checked":  true,
+	})
+	if !res.IsError {
+		t.Errorf("expect_checked of the wrong flag is not an error: %s", texts(t, res))
+	}
+	res = callTool(t, cs, "expect_checked", map[string]any{"selector": map[string]any{"id": "name"}})
+	if want := "not a check control"; !res.IsError || !strings.Contains(texts(t, res), want) {
+		t.Errorf("expect_checked of a text field: %s, want an error with %q", texts(t, res), want)
+	}
+}
+
+// toolRecordTree is the tree of the recording tool test: a control with a gowt.ID, and one without.
+func toolRecordTree() []qa.Node {
+	return []qa.Node{{
+		Class: "Shell", ID: "main", Text: "Record", Enabled: true, Visible: true,
+		Children: []qa.Node{
+			{Class: "Text", ID: "name", Value: "Ada", Enabled: true, Visible: true},
+			{Class: "Button", Text: "Greet", Enabled: true, Visible: true},
+		},
+	}}
+}
+
+func TestToolRecording(t *testing.T) {
+	f := newFakeApp(t)
+	f.nodes = toolRecordTree()
+	cs := session(t, f.connect(t))
+
+	// The client names the text field by its class and text: the dump holds its gowt.ID.
+	if res := callTool(t, cs, "act", map[string]any{
+		"selector": map[string]any{"class": "Text", "text": "Ada"},
+		"action":   "type",
+		"args":     map[string]any{"text": "Ada"},
+	}); res.IsError {
+		t.Fatalf("act type is an error: %s", texts(t, res))
+	}
+	if res := callTool(t, cs, "act", map[string]any{
+		"selector": map[string]any{"text": "Greet"},
+		"action":   "click",
+	}); res.IsError {
+		t.Fatalf("act click is an error: %s", texts(t, res))
+	}
+	if res := callTool(t, cs, "expect_visible", map[string]any{"selector": map[string]any{"id": "name"}}); res.IsError {
+		t.Fatalf("expect_visible is an error: %s", texts(t, res))
+	}
+
+	res := callTool(t, cs, "test_source", map[string]any{})
+	if res.IsError {
+		t.Fatalf("test_source is an error: %s", texts(t, res))
+	}
+	src := texts(t, res)
+	if _, err := parser.ParseFile(token.NewFileSet(), "recorded_test.go", src, parser.AllErrors); err != nil {
+		t.Fatalf("the generated source does not parse: %v\n%s", err, src)
+	}
+	for _, want := range []string{
+		"package qa_test",
+		`"github.com/haiodo/gowt/qa/qatest"`,
+		"func TestRecorded(t *testing.T) {",
+		"app := qatest.App(t)",
+		`// Recorded by gowt-mcp in the QA session with ` + f.src + ": 3 steps",
+		`app.Find(qa.ID("name")).Type("Ada")`,
+		`// TODO: gowt.ID("greet") on this control in Button`,
+		`app.Find(qa.Selector{Class: "Button", Text: "Greet"}.In(qa.ID("main"))).Click()`,
+		`if n := app.Find(qa.ID("name")).Node(); n.Visible != true {`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the generated source has no %q:\n%s", want, src)
+		}
+	}
+}
+
+func TestToolTestSourceClears(t *testing.T) {
+	f := newFakeApp(t)
+	f.nodes = sampleTree()
+	cs := session(t, f.connect(t))
+
+	if res := callTool(t, cs, "test_source", map[string]any{}); !res.IsError {
+		t.Errorf("test_source of an empty scenario is not an error: %s", texts(t, res))
+	}
+	callTool(t, cs, "settle", map[string]any{})
+	if res := callTool(t, cs, "test_source", map[string]any{}); res.IsError {
+		t.Fatalf("test_source is an error: %s", texts(t, res))
+	}
+	if res := callTool(t, cs, "test_source", map[string]any{"clear": true}); res.IsError {
+		t.Fatalf("test_source with clear is an error: %s", texts(t, res))
+	}
+	if res := callTool(t, cs, "test_source", map[string]any{}); !res.IsError {
+		t.Errorf("the scenario was not cleared: %s", texts(t, res))
 	}
 }
 

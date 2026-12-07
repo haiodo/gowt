@@ -25,6 +25,8 @@ type app struct {
 	sockDir string // the socket, in a directory whose path fits a unix socket
 	sock    string
 	logPath string
+	origin  string // how a session names the app: the --app path, or the --attach socket
+	binary  string // the absolute binary of an app this server started; "" when attached
 }
 
 const (
@@ -46,7 +48,7 @@ func attach(sock string) (*app, error) {
 	if err != nil {
 		return nil, fmt.Errorf("attach %s: %w: %s", sock, err, hint)
 	}
-	a := &app{conn: c, sock: sock}
+	a := &app{conn: c, sock: sock, origin: sock}
 	if _, err := a.call("ping", nil, pingTimeout); err != nil {
 		c.Close()
 		return nil, fmt.Errorf("attach %s: %w: %s", sock, err, hint)
@@ -95,7 +97,7 @@ func launch(binary string) (*app, error) {
 		os.RemoveAll(sockDir)
 		return nil, fmt.Errorf("start %s: %w", bin, err)
 	}
-	a := &app{cmd: cmd, exited: make(chan struct{}), dir: dir, sockDir: sockDir, sock: sock, logPath: logPath}
+	a := &app{cmd: cmd, exited: make(chan struct{}), dir: dir, sockDir: sockDir, sock: sock, logPath: logPath, origin: binary, binary: bin}
 	go func() {
 		cmd.Wait()
 		close(a.exited)

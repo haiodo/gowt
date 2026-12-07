@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/haiodo/gowt/qa"
@@ -12,7 +13,10 @@ import (
 )
 
 // server is the tools of one MCP session over the app.
-type server struct{ app *app }
+type server struct {
+	app *app
+	rec *recorder // the scenario the tools record for test_source
+}
 
 const instructions = `Drives a gowt app through its QA protocol.
 
@@ -31,7 +35,12 @@ cancelled, and the action that opened it fails saying so; queue an answer first 
 of dialogs.
 
 screenshot returns a PNG of one window. jobs lists the jobs and tracks the app runs. state calls a
-handler the app registered with qa.Handle.`
+handler the app registered with qa.Handle.
+
+The bridge records the scenario as it runs: every act, settle and state call and every passed
+check stays in memory, and test_source prints the lot as a qatest _test.go. A recorded control gets
+the gowt.ID the dump shows; a control without one is picked by class and text with a TODO line
+naming the gowt.ID to add. test_source with clear starts a new scenario.`
 
 // The selector object of a tool schema: the fields of qa.Selector.
 const selectorSchema = `{
@@ -59,7 +68,7 @@ drag: {"to": selector} and optionally {"x", "y"} in the source`
 
 // newServer registers the tools over the app.
 func newServer(a *app) *mcp.Server {
-	s := &server{app: a}
+	s := &server{app: a, rec: &recorder{origin: a.origin, binary: a.binary}}
 	srv := mcp.NewServer(&mcp.Implementation{
 		Name:    "gowt-mcp",
 		Title:   "gowt QA driver",
@@ -146,6 +155,52 @@ func newServer(a *app) *mcp.Server {
   "required": ["name"]
 }`),
 	}, s.state)
+	srv.AddTool(&mcp.Tool{
+		Name:        "expect_text",
+		Description: "Check that the control a selector picks shows this text in its text or its value, and record the check for test_source.",
+		InputSchema: json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "selector": ` + selectorSchema + `,
+    "text": {"type": "string", "description": "the text or value the control must show"}
+  },
+  "required": ["selector", "text"]
+}`),
+	}, s.expectText)
+	srv.AddTool(&mcp.Tool{
+		Name:        "expect_visible",
+		Description: "Check that the control a selector picks is visible, or hidden with visible false, and record the check for test_source.",
+		InputSchema: json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "selector": ` + selectorSchema + `,
+    "visible": {"type": "boolean", "description": "the state the control must be in, default true"}
+  },
+  "required": ["selector"]
+}`),
+	}, s.expectVisible)
+	srv.AddTool(&mcp.Tool{
+		Name:        "expect_checked",
+		Description: "Check that the control a selector picks is checked, or unchecked with checked false, and record the check for test_source.",
+		InputSchema: json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "selector": ` + selectorSchema + `,
+    "checked": {"type": "boolean", "description": "the state the control must be in, default true"}
+  },
+  "required": ["selector"]
+}`),
+	}, s.expectChecked)
+	srv.AddTool(&mcp.Tool{
+		Name:        "test_source",
+		Description: "Print the recorded scenario as a qatest _test.go: package, imports and TestRecorded with one call per recorded action and check.",
+		InputSchema: json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "clear": {"type": "boolean", "description": "drop the recorded steps after printing them, to start a new scenario; default false"}
+  }
+}`),
+	}, s.testSource)
 	return srv
 }
 
@@ -183,15 +238,25 @@ func errorResult(err error) *mcp.CallToolResult {
 
 // dumpText asks for the tree of every window and renders it.
 func (s *server) dumpText(maxNodes int) (string, error) {
+	nodes, err := s.tree()
+	if err != nil {
+		return "", err
+	}
+	return renderDump(nodes, maxNodes), nil
+}
+
+// tree asks the app for the tree of every window. The tools that record a selector read the control
+// they picked from this dump, so the gowt.ID in the generated test is the one the app shows.
+func (s *server) tree() ([]qa.Node, error) {
 	raw, err := s.app.call("dump", nil, callTimeout)
 	if err != nil {
-		return "", fmt.Errorf("dump: %w", err)
+		return nil, fmt.Errorf("dump: %w", err)
 	}
 	var nodes []qa.Node
 	if err := json.Unmarshal(raw, &nodes); err != nil {
-		return "", fmt.Errorf("dump: %w", err)
+		return nil, fmt.Errorf("dump: %w", err)
 	}
-	return renderDump(nodes, maxNodes), nil
+	return nodes, nil
 }
 
 // appended is a tool answer: its own text, then the snapshot the app is in after it.
@@ -235,7 +300,12 @@ func (s *server) act(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallTo
 	if _, err := s.app.call("act", in, callTimeout); err != nil {
 		return errorResult(err), nil
 	}
-	return s.appended(""), nil
+	nodes, err := s.tree()
+	if err != nil {
+		return errorResult(err), nil
+	}
+	s.rec.act(in.Action, in.Args, recordTarget(nodes, in.Selector), in.Settle != nil && !*in.Settle)
+	return textResult(renderDump(nodes, defaultMaxNodes)), nil
 }
 
 func (s *server) settle(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -248,6 +318,7 @@ func (s *server) settle(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Cal
 	if _, err := s.app.call("settle", in, callTimeout); err != nil {
 		return errorResult(err), nil
 	}
+	s.rec.settle()
 	return s.appended(""), nil
 }
 
@@ -338,7 +409,118 @@ func (s *server) state(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 	if err != nil {
 		return errorResult(err), nil
 	}
+	s.rec.state(in.Name, in.Args)
 	return s.appended("state " + in.Name + ": " + compactJSON(raw) + "\n"), nil
+}
+
+// expectText checks the text of the control a selector picks and records the check.
+func (s *server) expectText(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var in struct {
+		Selector qa.Selector `json:"selector"`
+		Text     string      `json:"text"`
+	}
+	if err := args(req, &in); err != nil {
+		return errorResult(err), nil
+	}
+	nodes, n, err := s.oneControl(in.Selector, "expect_text")
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if n.Text != in.Text && n.Value != in.Text {
+		return errorResult(fmt.Errorf("expect_text: %s: text %q value %q, want %q", controlName(n), n.Text, n.Value, in.Text)), nil
+	}
+	s.rec.expect("expect_text", recordTarget(nodes, in.Selector), in.Text, true)
+	return textResult(fmt.Sprintf("%s: text %q\n", controlName(n), in.Text)), nil
+}
+
+// expectVisible checks the visible flag of the control a selector picks and records the check.
+func (s *server) expectVisible(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var in struct {
+		Selector qa.Selector `json:"selector"`
+		Visible  *bool       `json:"visible"`
+	}
+	if err := args(req, &in); err != nil {
+		return errorResult(err), nil
+	}
+	want := in.Visible == nil || *in.Visible
+	nodes, n, err := s.oneControl(in.Selector, "expect_visible")
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if n.Visible != want {
+		return errorResult(fmt.Errorf("expect_visible: %s: visible %v, want %v", controlName(n), n.Visible, want)), nil
+	}
+	s.rec.expect("expect_visible", recordTarget(nodes, in.Selector), "", want)
+	return textResult(fmt.Sprintf("%s: visible %v\n", controlName(n), want)), nil
+}
+
+// expectChecked checks the checked flag of the control a selector picks and records the check.
+func (s *server) expectChecked(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var in struct {
+		Selector qa.Selector `json:"selector"`
+		Checked  *bool       `json:"checked"`
+	}
+	if err := args(req, &in); err != nil {
+		return errorResult(err), nil
+	}
+	want := in.Checked == nil || *in.Checked
+	nodes, n, err := s.oneControl(in.Selector, "expect_checked")
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if n.Checked == nil {
+		return errorResult(fmt.Errorf("expect_checked: %s: not a check control", controlName(n))), nil
+	}
+	if *n.Checked != want {
+		return errorResult(fmt.Errorf("expect_checked: %s: checked %v, want %v", controlName(n), *n.Checked, want)), nil
+	}
+	s.rec.expect("expect_checked", recordTarget(nodes, in.Selector), "", want)
+	return textResult(fmt.Sprintf("%s: checked %v\n", controlName(n), want)), nil
+}
+
+// testSource prints the recorded scenario as a qatest test file, and clears it on request.
+func (s *server) testSource(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var in struct {
+		Clear bool `json:"clear"`
+	}
+	if err := args(req, &in); err != nil {
+		return errorResult(err), nil
+	}
+	src, err := s.rec.source()
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if in.Clear {
+		s.rec.clear()
+	}
+	return textResult(src), nil
+}
+
+// controlName names a control in a tool result: class and its text or value.
+func controlName(n qa.Node) string {
+	switch {
+	case n.Text != "":
+		return n.Class + " " + strconv.Quote(n.Text)
+	case n.Value != "":
+		return n.Class + " value " + strconv.Quote(n.Value)
+	case n.ID != "":
+		return n.Class + "#" + n.ID
+	}
+	return n.Class
+}
+
+// oneControl reads the tree and answers the one control a selector picks, with that tree: the
+// recorded selector comes from it, not from the fields of the selector the client sent.
+func (s *server) oneControl(sel qa.Selector, tool string) ([]qa.Node, qa.Node, error) {
+	nodes, err := s.tree()
+	if err != nil {
+		return nil, qa.Node{}, err
+	}
+	ms := resolveNodes(nodes, sel)
+	if len(ms) != 1 {
+		return nil, qa.Node{}, fmt.Errorf("%s: %s matches %d controls, want 1", tool, compactJSON(marshal(sel)), len(ms))
+	}
+	return nodes, ms[0].node, nil
 }
 
 // compactJSON renders a handler's answer on one line for the text of a tool result.

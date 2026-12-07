@@ -374,6 +374,10 @@ Exactly one of the two flags is required. `--app` builds nothing: it starts the 
 | `jobs` | - | one line per job: name, progress, time, text |
 | `screenshot` | `window` (0), `title`, `selector` | a PNG of one window |
 | `state` | `name`, `args` | the value of the `qa.Handle` handler, then the snapshot |
+| `expect_text` | `selector`, `text` | the control and the text it shows, or an error |
+| `expect_visible` | `selector`, `visible` (true) | the control and its visible flag, or an error |
+| `expect_checked` | `selector`, `checked` (true) | the control and its checked flag, or an error |
+| `test_source` | `clear` (false) | the recorded scenario as a `qatest` test file |
 
 Selectors and actions are the ones of the protocol: `selector` has `id`, `class`, `text` (a leading `~` matches a part) and `within`; `action` is one of `click`, `type`, `check`, `select`, `activate`, `expand`, `collapse`, `focus`, `close`, `scroll`, `scrollevent`, `pinch`, `pointer`, `drag`, `key`; `args` holds what the action reads, such as `{"text": "Ada"}` for `type`, `{"on": true}` for `check`, `{"keys": "Enter"}` for `key`. The `handlers` command of the server lists the app's handlers for a client that wants to describe `state` calls.
 
@@ -405,6 +409,29 @@ A session, as the client sees it:
 ```
 
 The bridge takes no part in the UI: `cd tooling/gowtmcp && go test ./...` runs every tool against a fake QA server on a unix socket, with no display and no app process.
+
+### Recording a scenario as a test
+
+Every `act`, `settle` and `state` call and every passed `expect_*` check stays in memory as the scenario of the session; `test_source` prints it as a `qatest` test file, ready to drop into a `_test.go`. A control the dump shows with an `#id` is picked by `qa.ID`; a control without one is picked by its class and text under the nearest ancestor ID, and the test carries a `// TODO: gowt.ID("...") on this control in <class>` line: add the ID in the app and replace the selector. The three `expect_*` tools compose the check from the `snapshot` dump on the bridge side, since the protocol has no expect command, and fail the call when the app disagrees. `test_source {"clear": true}` prints the file and starts a new scenario; the header names the app and the steps it recorded.
+
+```
+→ act {"selector": {"id": "name"}, "action": "type", "args": {"text": "Ada"}}
+→ act {"selector": {"class": "TableItem", "text": "Ada"}, "action": "click"}
+→ expect_text {"selector": {"id": "greeting"}, "text": "Hello, Ada"}
+→ test_source {}
+← // Recorded by gowt-mcp in the QA session with bin/qaapp: 3 steps (act type, act click, expect_text).
+  // The package needs a TestMain: qatest.Main(m, "bin/qaapp").
+  ...
+  func TestRecorded(t *testing.T) {
+      app := qatest.App(t)
+      app.Find(qa.ID("name")).Type("Ada")
+      // TODO: gowt.ID("ada") on this control in TableItem
+      app.Find(qa.Selector{Class: "TableItem", Text: "Ada"}.In(qa.ID("rows"))).Click()
+      if n := app.Find(qa.ID("greeting")).Node(); n.Text != "Hello, Ada" && n.Value != "Hello, Ada" {
+          t.Errorf("%s: text %q value %q, want %q", n.Class, n.Text, n.Value, "Hello, Ada")
+      }
+  }
+```
 
 ## Limits
 

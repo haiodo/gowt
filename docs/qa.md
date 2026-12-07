@@ -352,6 +352,60 @@ The `handlers` command of the server answers `[{"name": "reset", "doc": "...", "
 
 If the connection to the app is already lost, the screenshot and the dump are skipped and the log files are still written.
 
+## Driving the app from an MCP client
+
+`tooling/gowtmcp` is a bridge for an agent: it serves the app as MCP tools over stdin and stdout, so a model can read the window, act on it and take a screenshot. It is a module of its own (`tooling/gowtmcp/go.mod`), so the MCP SDK never enters the dependencies of the library or of an app.
+
+```sh
+cd tooling/gowtmcp && go build -o ../../bin/gowt-mcp .   # or: go run . --attach ...
+go build -tags gowtqa -o bin/qaapp ./examples/qa
+bin/gowt-mcp --app bin/qaapp        # start the QA build, stop it when the client goes
+bin/gowt-mcp --attach /tmp/q123/s   # or drive a QA build that already runs
+```
+
+Exactly one of the two flags is required. `--app` builds nothing: it starts the binary it is given with `GOWT_QA_SOCKET` and `GOWT_QA_DATA` in a fresh temporary directory (the socket under `/tmp` or `$XDG_RUNTIME_DIR`, where a unix path fits), waits up to 30 s for `ping`, and when the MCP client disconnects sends `quit`, kills the process after 5 s if it is still there, and removes the directory. With `--attach` the app is left running; only the connection is closed.
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `snapshot` | `max_nodes` (200) | the tree as text, one node per line |
+| `act` | `selector`, `action`, `args`, `settle` (true), `timeout_ms` | the snapshot after the action |
+| `settle` | `timeout_ms` | the snapshot after the app went quiet |
+| `dialogs` | `clear`, `answer{kind, reply, cancel}` | the dialogs asked, then the snapshot |
+| `jobs` | - | one line per job: name, progress, time, text |
+| `screenshot` | `window` (0), `title`, `selector` | a PNG of one window |
+| `state` | `name`, `args` | the value of the `qa.Handle` handler, then the snapshot |
+
+Selectors and actions are the ones of the protocol: `selector` has `id`, `class`, `text` (a leading `~` matches a part) and `within`; `action` is one of `click`, `type`, `check`, `select`, `activate`, `expand`, `collapse`, `focus`, `close`, `scroll`, `scrollevent`, `pinch`, `pointer`, `drag`, `key`; `args` holds what the action reads, such as `{"text": "Ada"}` for `type`, `{"on": true}` for `check`, `{"keys": "Enter"}` for `key`. The `handlers` command of the server lists the app's handlers for a client that wants to describe `state` calls.
+
+A snapshot is the dump in compact text: `Class#id "text" value="..." [flags]`, two spaces per level, the flags `disabled`, `hidden`, `focused`, `checked`/`unchecked` and `selected=0,2`. Long values are clipped, and past `max_nodes` the last line says what was left out:
+
+```
+Shell#main "QA sample"
+  Composite
+    Text#name "Your name" value="Ada" [focused]
+    Button#greet "Greet"
+  Table#rows [selected=0]
+    TableItem "Ada"
+… 12 more nodes not shown (raise max_nodes, 200 of 212 shown)
+```
+
+A session, as the client sees it:
+
+```
+→ snapshot
+← Shell#main "QA sample" ...
+→ act {"selector": {"id": "name"}, "action": "type", "args": {"text": "Ada"}}
+← Text#name "Your name" value="Ada" [focused] ...
+→ act {"selector": {"id": "greet"}, "action": "click"}
+← Label#greeting "Hello, Ada" ...
+→ dialogs {"answer": {"kind": "confirm", "reply": true}}
+← confirm "Replace?" reply=true ...
+→ screenshot {}
+← image/png
+```
+
+The bridge takes no part in the UI: `cd tooling/gowtmcp && go test ./...` runs every tool against a fake QA server on a unix socket, with no display and no app process.
+
 ## Limits
 
 - The search field of a native toolbar (`look.ToolbarItem.OnSearch`, macOS) is in the dump as a `Text` with the item's `ID`, the title as `Text` and the field's text as `Value`, as the search `Text` of the bar on Windows and Linux. `Type` sets the text and runs `OnSearch` once with it; `Key("Enter")` runs it with the text; `Key("Esc")` clears the field, runs it with "" and folds the field; `Focus` expands the field. No other key reaches it.

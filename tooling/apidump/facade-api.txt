@@ -1062,6 +1062,7 @@ gowt func Circle() Option
 gowt func Closable() Option
 gowt func Collapsed() Option
 gowt func Combo(items []string, opts ...Option) Option
+gowt func Context[T any](w Widget) (T, bool)
 gowt func CoolBar(opts ...Option) Option
 gowt func Custom(f func(*github.com/haiodo/gowt/swt.Control)) Option
 gowt func DateTime(opts ...Option) Option
@@ -1143,6 +1144,7 @@ gowt func PrefixImage(img *Image) Option
 gowt func Primary() Option
 gowt func PrintToPDF(path string, o PrintOptions) (*PrintJob, error)
 gowt func Progress(max int, opts ...Option) Option
+gowt func Provide[T any](v T) Option
 gowt func Radio() Option
 gowt func Radius(points int) Option
 gowt func ReadOnly() Option

@@ -114,6 +114,19 @@ One event name per concept: the handler's parameter is what the widget reports (
 
 Widgets belong to the UI thread: touch them only in the setup function and in callbacks. `Async`, `Sync`, `Quit` and `State.Post` are the calls safe from any goroutine.
 
+## Context
+
+`gowt.Provide(v)` puts a value into the tree and `gowt.Context[T](w)` reads the nearest one above `w`, `w` included, as Svelte's `setContext`/`getContext`: an app store or service reaches the screens below a container without a package variable. The key is the type of the value, so same-typed values at different levels are told apart by depth, and a widget with no `Provide` above it gets the zero value and `false`. `Provide` is an option of the container (`Window`, `Panel`, `Group`, `Scroll`, a Tab page): it is applied before the children exist, so they read it while they are built, and it stays on the container's control, so `Clear` and `Add`, `Rows` or `Each` keep it for the children they build later. A `Boundary` makes its children before its own options, so there it is seen only by widgets added later.
+
+```go
+w.Add(gowt.VBox(gowt.Provide(store),                // every child of this VBox sees store
+	gowt.Button("Save", gowt.Init(func(b *gowt.ButtonView) {
+		s, _ := gowt.Context[*Store](b)             // getContext: the nearest store above b, b included
+		b.OnClick(func() { s.Save() })
+	})),
+))
+```
+
 ## Changing a widget later
 
 Every widget, windows and containers included, has the same common methods (they are also the methods of the `Widget` interface):

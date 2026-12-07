@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/haiodo/gowt/internal/jrt"
@@ -12,22 +13,27 @@ import (
 )
 
 // Remembered is a widget whose state a snapshot carries: SnapshotState returns the JSON stored for
-// it under its Remember key, RestoreState applies one back after the interface is built. Window
-// implements it; a Tree, Tabs or Scroll takes part by implementing it, so Remember and the document
-// stay as they are.
+// it under its Remember key, RestoreState applies one back after the interface is built. A Window, a
+// Tabs, a Tree and a Scroll implement it; another widget takes part by implementing it, so Remember
+// and the document stay as they are.
 type Remembered interface {
 	Widget
 	SnapshotState() (json.RawMessage, error)
 	RestoreState(json.RawMessage) error
 }
 
-var _ Remembered = (*Window)(nil)
+var (
+	_ Remembered = (*Window)(nil)
+	_ Remembered = (*TabsView)(nil)
+	_ Remembered = (*TreeView)(nil)
+	_ Remembered = (*ScrollView)(nil)
+)
 
 // Remember includes the widget in a snapshot under key: Snapshot writes its state, Restore applies
 // it back. The key names what is remembered, as a Store name does, so it must be unique in the
 // process; a second Remember with the same key panics, as a second NewStore with the same name, and
-// an empty key too. The key is free again once the widget is disposed. Only a widget with a state
-// (a Window now, later a Tree, Tabs or Scroll) takes it; another reports an error as Ref does.
+// an empty key too. The key is free again once the widget is disposed. Only a widget with a state in
+// a snapshot (a Window, a Tabs, a Tree or a Scroll) takes it; another reports an error as Ref does.
 func Remember(key string) Option {
 	return hook(func(w Widget) error {
 		if key == "" {
@@ -229,6 +235,170 @@ func (w *Window) focusRestored(c *swt.Control) {
 		}
 		s.SetSavedFocus(c)
 	}))
+}
+
+// tabsState is what a snapshot keeps of a Tabs: the selected tab, -1 when none is selected.
+type tabsState struct {
+	Index int `json:"index"`
+}
+
+// SnapshotState writes the selected tab.
+func (t *TabsView) SnapshotState() (json.RawMessage, error) {
+	if t.f.IsDisposed() {
+		return nil, errors.New("the tabs are disposed")
+	}
+	return json.Marshal(tabsState{Index: t.Index()})
+}
+
+// RestoreState selects the tab the snapshot found. A snapshot with no selected tab leaves the
+// folder as it is, since a tab folder cannot be left without one; an index the folder does not
+// have is reported.
+func (t *TabsView) RestoreState(data json.RawMessage) error {
+	if t.f.IsDisposed() {
+		return errors.New("the tabs are disposed")
+	}
+	var s tabsState
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	if s.Index < 0 {
+		return nil
+	}
+	if s.Index >= len(t.f.GetItems()) {
+		return fmt.Errorf("no tab with index %d", s.Index)
+	}
+	t.Select(s.Index)
+	return nil
+}
+
+// treeState is what a snapshot keeps of a Tree: the path of every expanded node, the text of the
+// first column from the root down. A repeated text among siblings cannot be told apart: the first
+// node with it is taken.
+type treeState struct {
+	Expanded [][]string `json:"expanded"`
+}
+
+// SnapshotState writes the path of every expanded node, in tree order, so a parent comes before the
+// children it shows.
+func (t *TreeView) SnapshotState() (json.RawMessage, error) {
+	if t.t.IsDisposed() {
+		return nil, errors.New("the tree is disposed")
+	}
+	paths := [][]string{}
+	var walk func(n *Node, path []string)
+	walk = func(n *Node, path []string) {
+		path = append(path, n.Text())
+		if n.Expanded() {
+			paths = append(paths, slices.Clone(path))
+		}
+		for _, c := range n.Children() {
+			walk(c, path)
+		}
+	}
+	for _, r := range t.Roots() {
+		walk(r, nil)
+	}
+	return json.Marshal(treeState{Expanded: paths})
+}
+
+// RestoreState expands the nodes the snapshot found: a path names the node by its text at each level
+// from the root. A path the tree does not have is reported and the others are still expanded. The
+// expansion runs on the next turn, once the interface is laid out, as the focus of a window is set;
+// the paths are looked up again then, so a tree built or rebuilt by Show is the one that opens, and a
+// node gone by then is left out. A tree that loads its nodes lazily cannot be expanded by this:
+// SetExpanded fires no OnExpand, so the children of a path that is deeper than the built tree are
+// not loaded, as a click would load them.
+func (t *TreeView) RestoreState(data json.RawMessage) error {
+	if t.t.IsDisposed() {
+		return errors.New("the tree is disposed")
+	}
+	var s treeState
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	paths := make([][]string, 0, len(s.Expanded))
+	var errs []error
+	for _, path := range s.Expanded {
+		if t.findNode(path) == nil {
+			errs = append(errs, fmt.Errorf("no node %q", strings.Join(path, "/")))
+			continue
+		}
+		paths = append(paths, path)
+	}
+	if len(paths) > 0 {
+		d := t.t.GetDisplay()
+		d.AsyncExec(jrt.NewRunnable(func() {
+			if t.t.IsDisposed() {
+				return
+			}
+			for _, path := range paths {
+				n := t.findNode(path)
+				if n == nil || n.it.IsDisposed() {
+					continue
+				}
+				n.SetExpanded(true)
+			}
+		}))
+	}
+	return errors.Join(errs...)
+}
+
+// findNode returns the node named by path, text by text from the roots down, nil if one is missing.
+func (t *TreeView) findNode(path []string) *Node {
+	if len(path) == 0 {
+		return nil
+	}
+	nodes := t.Roots()
+	var n *Node
+	for _, text := range path {
+		n = nil
+		for _, c := range nodes {
+			if c.Text() == text {
+				n = c
+				break
+			}
+		}
+		if n == nil {
+			return nil
+		}
+		nodes = n.Children()
+	}
+	return n
+}
+
+// scrollState is what a snapshot keeps of a Scroll: the point of the content at the top left corner.
+type scrollState struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// SnapshotState writes the origin of the scroll, 0, 0 before the content is laid out.
+func (s *ScrollView) SnapshotState() (json.RawMessage, error) {
+	if s.s.IsDisposed() {
+		return nil, errors.New("the scroll view is disposed")
+	}
+	x, y := s.Origin()
+	return json.Marshal(scrollState{X: x, Y: y})
+}
+
+// RestoreState scrolls to the origin the snapshot found on the next turn, once the content is laid
+// out: before that the scroll bars are empty and SetOrigin clamps to 0, 0.
+func (s *ScrollView) RestoreState(data json.RawMessage) error {
+	if s.s.IsDisposed() {
+		return errors.New("the scroll view is disposed")
+	}
+	var st scrollState
+	if err := json.Unmarshal(data, &st); err != nil {
+		return err
+	}
+	d := s.s.GetDisplay()
+	d.AsyncExec(jrt.NewRunnable(func() {
+		if s.s.IsDisposed() {
+			return
+		}
+		s.SetOrigin(st.X, st.Y)
+	}))
+	return nil
 }
 
 // idKey is the data key ID stores the id under; internal/qatree reads the same key.

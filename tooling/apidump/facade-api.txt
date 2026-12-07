@@ -579,6 +579,7 @@ gowt ScrollView.Focus() bool
 gowt ScrollView.OnDispose(f func())
 gowt ScrollView.OnScroll(f func(x int, y int))
 gowt ScrollView.Origin() (x int, y int)
+gowt ScrollView.RestoreState(data encoding/json.RawMessage) error
 gowt ScrollView.SetBackground(c Paint)
 gowt ScrollView.SetEnabled(v bool)
 gowt ScrollView.SetFont(f Font)
@@ -589,6 +590,7 @@ gowt ScrollView.SetOrigin(x int, y int)
 gowt ScrollView.SetSize(width int, height int)
 gowt ScrollView.SetTooltip(s string)
 gowt ScrollView.SetVisible(v bool)
+gowt ScrollView.SnapshotState() (encoding/json.RawMessage, error)
 gowt ScrollView.Unwrap() *github.com/haiodo/gowt/swt.ScrolledComposite
 gowt ScrollView.Visible() bool
 gowt SectionView.Add(rows ...Option)
@@ -835,6 +837,7 @@ gowt TabsView.Focus() bool
 gowt TabsView.Index() int
 gowt TabsView.OnDispose(f func())
 gowt TabsView.OnSelect(f func(index int))
+gowt TabsView.RestoreState(data encoding/json.RawMessage) error
 gowt TabsView.Select(i int)
 gowt TabsView.SetBackground(c Paint)
 gowt TabsView.SetEnabled(v bool)
@@ -845,6 +848,7 @@ gowt TabsView.SetMaxHeight(h int)
 gowt TabsView.SetSize(width int, height int)
 gowt TabsView.SetTooltip(s string)
 gowt TabsView.SetVisible(v bool)
+gowt TabsView.SnapshotState() (encoding/json.RawMessage, error)
 gowt TabsView.Unwrap() *github.com/haiodo/gowt/swt.TabFolder
 gowt TabsView.Visible() bool
 gowt TextStyle.Background field *RGB
@@ -936,6 +940,7 @@ gowt TreeView.OnCollapse(f func(n *Node))
 gowt TreeView.OnDispose(f func())
 gowt TreeView.OnExpand(f func(n *Node))
 gowt TreeView.OnSelect(f func(n *Node))
+gowt TreeView.RestoreState(data encoding/json.RawMessage) error
 gowt TreeView.Roots() []*Node
 gowt TreeView.Select(n *Node)
 gowt TreeView.Selected() []*Node
@@ -951,6 +956,7 @@ gowt TreeView.SetTooltip(s string)
 gowt TreeView.SetVisible(v bool)
 gowt TreeView.ShowHeader(v bool)
 gowt TreeView.ShowRowLines(v bool)
+gowt TreeView.SnapshotState() (encoding/json.RawMessage, error)
 gowt TreeView.Unwrap() *github.com/haiodo/gowt/swt.Tree
 gowt TreeView.Visible() bool
 gowt TypeScale.Body field Font

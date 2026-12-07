@@ -257,6 +257,7 @@ Packages: `qa`, `qa/client`, `qa/qatest`, `internal/qatree`, `internal/qaview`.
 | Widget tree dump and actions | `internal/qatree/` | `internal/qatree/act_{darwin,other}.go`, `internal/qatree/act_drag.go` | `internal/qatree/qatree_test.go`, `internal/qatree/types_test.go` | [qa.md](qa.md) |
 | On-screen QA overlay | `internal/qaview/qaview.go` | - | `look/focus_qa_gui_test.go`, `look/toolbar_qa_gui_test.go` | [qa.md](qa.md) |
 | MCP bridge for an agent | `tooling/gowtmcp/` | - | `tooling/gowtmcp/tools_test.go`, `tooling/gowtmcp/record_test.go` | [qa.md](qa.md) |
+| Development mode: watch, snapshot, rebuild, restart in place | `tooling/gowtdev/` | - | `tooling/gowtdev/watch_test.go`, `tooling/gowtdev/build_test.go`, `tooling/gowtdev/budget_test.go` | [qa.md](qa.md) |
 
 ## Tests
 

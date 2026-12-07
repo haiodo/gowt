@@ -355,6 +355,20 @@ func TestContainers(t *testing.T) {
 	})
 }
 
+func TestCoolBarLocked(t *testing.T) {
+	guiRun(t, func(app *App, w *Window) {
+		cb := put[*CoolBarView](w, CoolBar(ToolBar()))
+		cb.SetLocked(true)
+		if !cb.Unwrap().GetLocked() {
+			t.Error("SetLocked(true) did not lock the bands")
+		}
+		cb.SetLocked(false)
+		if cb.Unwrap().GetLocked() {
+			t.Error("SetLocked(false) did not unlock the bands")
+		}
+	})
+}
+
 func TestMenus(t *testing.T) {
 	guiRun(t, func(app *App, w *Window) {
 		bar := w.MenuBar()

@@ -116,7 +116,7 @@ func noop() {}
 // coolbarInit locks the bands on macOS: the Cocoa port draws SWT's classic grip bars, which look broken
 // next to native controls. Unlocked bands can be dragged.
 func coolbarInit() gowt.Option {
-	return gowt.Init(func(c *gowt.CoolBarView) { c.Unwrap().SetLocked(runtime.GOOS == "darwin") })
+	return gowt.Init(func(c *gowt.CoolBarView) { c.SetLocked(runtime.GOOS == "darwin") })
 }
 
 func lines(n int) []gowt.Option {

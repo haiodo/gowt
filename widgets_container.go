@@ -488,6 +488,10 @@ func CoolBar(opts ...Option) Option {
 // Add appends bands, one per child.
 func (b *CoolBarView) Add(bands ...Option) { add(b, bands) }
 
+// SetLocked locks the bands: the user can no longer drag them. An unlocked band shows a grip bar on
+// macOS (SWT draws its classic Cocoa one), which looks out of place next to native toolbar items.
+func (b *CoolBarView) SetLocked(locked bool) { b.b.SetLocked(locked) }
+
 // added makes w a draggable band of its natural size.
 func (b *CoolBarView) added(w Widget) {
 	it := swt.NewCoolItem(b.b, swt.NONE)

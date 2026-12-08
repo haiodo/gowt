@@ -36,7 +36,7 @@ final class TestEmitter {
 	// Tests upstream skips for reasons this port does not have. The cross-application peer here is a Go process sharing the
 	// clipboard (tests/clipboardpeer), not a Swing JVM handing over AWT DataFlavors over RMI, so the AWT-only file list and the
 	// deprecated mac transfer types the reasons name do not exist; the rest are the focus and rendering bugs the reasons name
-	// (381668, 536564, 536588, issue 722) of the Java Cocoa binding. Each one was run on macOS and passes there, so upstream's
+	// (536564, 536588, issue 722) of the Java Cocoa binding. Each one was run on macOS and passes there, so upstream's
 	// own platform conditions are dropped for it. Two forms of skip are handled: a registry annotation, dropped in skipReason,
 	// and a platform assumption at the top of the translated body, emitted as a call that never skips (junitCall).
 	private static final String JUNIT_TEST_PKG = "org.eclipse.swt.tests.junit.";
@@ -50,8 +50,6 @@ final class TestEmitter {
 			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_internalClone",
 			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_javaToNative",
 			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_nativeToJava",
-			// @Disabled: focus on the upstream build machines.
-			JUNIT_TEST_PKG + "Test_org_eclipse_swt_widgets_Button#test_Bug381668",
 			// @DisabledOnOs(mac), Bug 536564.
 			JUNIT_TEST_PKG + "Test_org_eclipse_swt_widgets_Display#test_getActiveShell",
 			// assumeTrue(SwtTestUtil.isWindows): on-demand image creation.

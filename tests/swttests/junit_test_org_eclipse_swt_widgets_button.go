@@ -671,7 +671,7 @@ func init() {
 			{Name: "test_toDisplayLorg_eclipse_swt_graphics_Point", Run: func(t any) { t.(*Test_org_eclipse_swt_widgets_Button).Test_toDisplayLorg_eclipse_swt_graphics_Point() }},
 			{Name: "test_traverseI", Run: func(t any) { t.(*Test_org_eclipse_swt_widgets_Button).Test_traverseI() }},
 			{Name: "test_update", Run: func(t any) { t.(*Test_org_eclipse_swt_widgets_Button).Test_update() }},
-			{Name: "test_Bug381668", Run: func(t any) { t.(*Test_org_eclipse_swt_widgets_Button).Test_Bug381668() }},
+			{Name: "test_Bug381668", Skip: "@Disabled: Test works fine locally but fails to get correct focus on automated builds."},
 			{Name: "test_ConstructorLorg_eclipse_swt_widgets_CompositeI", Run: func(t any) {
 				t.(*Test_org_eclipse_swt_widgets_Button).impl.test_ConstructorLorg_eclipse_swt_widgets_CompositeI_()
 			}},

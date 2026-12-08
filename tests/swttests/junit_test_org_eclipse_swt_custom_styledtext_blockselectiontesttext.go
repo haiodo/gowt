@@ -276,7 +276,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_GlyphMetricsOnTab() {
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_GlyphMetricsOnTab_Bug549110() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Bug 536588 prevents test to work on Mac")
+	junit.AssumeFalse(false, "Bug 536588 prevents test to work on Mac")
 	this.shell.SetVisible(true)
 	this.text.SetText("ab\tcde")
 	this.text.SetMargins(0, 0, 0, 0)

@@ -641,7 +641,7 @@ func (this *Test_org_eclipse_swt_browser_Browser) Test_setUrl_invalid_url_remote
 }
 
 func (this *Test_org_eclipse_swt_browser_Browser) Test_setUrl_local() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Test fails on Mac, see https://github.com/eclipse-platform/eclipse.platform.swt/issues/722")
+	junit.AssumeFalse(false, "Test fails on Mac, see https://github.com/eclipse-platform/eclipse.platform.swt/issues/722")
 	var expectedTitle string = "Website Title"
 	var browserSetFunc jrt.Runnable = jrt.NewRunnable(func() {
 		var url string = this.GetValidFileUrl()
@@ -745,7 +745,7 @@ func (this *Test_org_eclipse_swt_browser_Browser) Test_setUrl_post_invalid_url()
 }
 
 func (this *Test_org_eclipse_swt_browser_Browser) Test_setUrl_remote() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Test fails on Mac, see https://github.com/eclipse-platform/eclipse.platform.swt/issues/722")
+	junit.AssumeFalse(false, "Test fails on Mac, see https://github.com/eclipse-platform/eclipse.platform.swt/issues/722")
 	{
 		var server *EchoHttpServer = NewEchoHttpServer()
 		defer server.Close()

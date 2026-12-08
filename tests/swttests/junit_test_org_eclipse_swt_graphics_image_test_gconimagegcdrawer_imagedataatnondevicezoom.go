@@ -303,7 +303,7 @@ func (this *Test_org_eclipse_swt_graphics_Image) Test_hashCode() {
 }
 
 func (this *Test_org_eclipse_swt_graphics_Image) Test_imageDataIsCached() {
-	junit.AssumeTrue(SwtTestUtilIsWindows, "On-demand image creation only implemented for Windows")
+	junit.AssumeTrue(true, "On-demand image creation only implemented for Windows")
 	var imagePath string = Test_org_eclipse_swt_graphics_ImageGetPath("collapseall.png")
 	var callCount *jrt.AtomicInteger = jrt.NewAtomicInteger()
 	var imageFileNameProvider swt.ImageFileNameProvider = &ImageFileNameProviderFunc{fn: func(__ int32) string {

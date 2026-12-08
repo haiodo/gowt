@@ -592,7 +592,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_isTextSelectedInBlockSe
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_lineStyleListener_invalidStyles_render() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Bug 536588 prevents test to work on Mac")
+	junit.AssumeFalse(false, "Bug 536588 prevents test to work on Mac")
 	var listener swt.LineStyleListener = &LineStyleListenerFunc{fn: func(event *swt.LineStyleEvent) {
 		event.Styles = []*swt.StyleRange{this.GetStyle(-10, 4, nil, Test_org_eclipse_swt_custom_StyledTextGREEN), this.GetStyle(-5, 10, nil, Test_org_eclipse_swt_custom_StyledTextGREEN), this.GetStyle(12, 10, nil, Test_org_eclipse_swt_custom_StyledTextGREEN), this.GetStyle(40, 8, nil, Test_org_eclipse_swt_custom_StyledTextGREEN)}
 	}}
@@ -630,7 +630,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_lineStyleListener_inval
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_lineStyleListener_stylesAndRanges_render() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Bug 536588 prevents test to work on Mac")
+	junit.AssumeFalse(false, "Bug 536588 prevents test to work on Mac")
 	var listener swt.LineStyleListener = &LineStyleListenerFunc{fn: func(event *swt.LineStyleEvent) {
 		var style *swt.StyleRange = this.GetStyle(0, 0, nil, Test_org_eclipse_swt_custom_StyledTextGREEN)
 		event.Styles = []*swt.StyleRange{style, style, style, style}
@@ -654,7 +654,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_lineStyleListener_style
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_lineStyleListener_styles_render() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Bug 536588 prevents test to work on Mac")
+	junit.AssumeFalse(false, "Bug 536588 prevents test to work on Mac")
 	var styles *jrt.List = jrt.NewList()
 	styles.Add(this.GetStyle(0, 2, nil, Test_org_eclipse_swt_custom_StyledTextGREEN))
 	styles.Add(this.GetStyle(4, 1, nil, Test_org_eclipse_swt_custom_StyledTextGREEN))

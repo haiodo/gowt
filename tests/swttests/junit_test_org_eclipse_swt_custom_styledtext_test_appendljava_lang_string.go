@@ -94,7 +94,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_bug1610_fixedLineHeight
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_bug551335_lostStyles() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Bug 536588 prevents test to work on Mac")
+	junit.AssumeFalse(false, "Bug 536588 prevents test to work on Mac")
 	this.shell.SetVisible(true)
 	this.text.SetText("012345678\n012345678\n0123456789")
 	this.text.SetMargins(0, 0, 0, 0)
@@ -250,7 +250,7 @@ func (this *Test_org_eclipse_swt_custom_StyledText) Test_clickUpdatesCaretPositi
 }
 
 func (this *Test_org_eclipse_swt_custom_StyledText) Test_clipboardCarryover() {
-	junit.AssumeFalse(SwtTestUtilIsCocoa, "Disabled on Mac because similar clipboard tests are also disabled.")
+	junit.AssumeFalse(false, "Disabled on Mac because similar clipboard tests are also disabled.")
 	abs125 := jrt.NewRandom().NextInt()
 	if abs125 < 0 {
 		abs125 = -abs125

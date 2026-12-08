@@ -33,6 +33,40 @@ final class TestEmitter {
 			"org.eclipse.jface.tests.widgets.TestUnitDateTimeFactory#createDateTimeWithAllProperties",
 			"not in the jface AllWidgetTests suite: onSelect and onDefaultSelect both call DateTime.addSelectionListener, which hooks Selection and DefaultSelection, so each has 2 listeners where the test expects 1 (same in gtk, cocoa and win32 DateTime.java)");
 
+	// Tests upstream skips for reasons this port does not have. The cross-application peer here is a Go process sharing the
+	// clipboard (tests/clipboardpeer), not a Swing JVM handing over AWT DataFlavors over RMI, so the AWT-only file list and the
+	// deprecated mac transfer types the reasons name do not exist; the rest are the focus and rendering bugs the reasons name
+	// (381668, 536564, 536588, issue 722) of the Java Cocoa binding. Each one was run on macOS and passes there, so upstream's
+	// own platform conditions are dropped for it. Two forms of skip are handled: a registry annotation, dropped in skipReason,
+	// and a platform assumption at the top of the translated body, emitted as a call that never skips (junitCall).
+	private static final String JUNIT_TEST_PKG = "org.eclipse.swt.tests.junit.";
+	private static final Set<String> RUN_DESPITE_UPSTREAM = Set.of(
+			// @DisabledOnOs(windows, mac): AWT's DataFlavor.javaFileListFlavor is what the Swing peer puts on the clipboard there.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_FileTransfer#test_nativeToJava",
+			// @DisabledOnOs(mac): the Swing peer's getMyTypeContents.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_ByteArrayTransfer#test_javaToNative",
+			// @DisabledOnOs(mac) on the class: mac's deprecated URLTransfer type. test_isSupportedType is not listed, it fails here.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_Validate",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_internalClone",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_javaToNative",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_dnd_URLTransfer#test_nativeToJava",
+			// @Disabled: focus on the upstream build machines.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_widgets_Button#test_Bug381668",
+			// @DisabledOnOs(mac), Bug 536564.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_widgets_Display#test_getActiveShell",
+			// assumeTrue(SwtTestUtil.isWindows): on-demand image creation.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_graphics_Image#test_imageDataIsCached",
+			// assumeFalse(SwtTestUtil.isCocoa): Bug 536588, rendering and clipboard.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_GlyphMetricsOnTab_Bug549110",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_bug551335_lostStyles",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_clipboardCarryover",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_lineStyleListener_invalidStyles_render",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_lineStyleListener_styles_render",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_custom_StyledText#test_lineStyleListener_stylesAndRanges_render",
+			// assumeFalse(SwtTestUtil.isCocoa): issue 722, navigation to a local file and to a local server.
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_browser_Browser#test_setUrl_local",
+			JUNIT_TEST_PKG + "Test_org_eclipse_swt_browser_Browser#test_setUrl_remote");
+
 	private final Emitter emitter;
 
 	TestEmitter(Emitter emitter) {
@@ -72,7 +106,28 @@ final class TestEmitter {
 			boolean varargSlot = mb.isVarargs() && i >= pt.length - 1;
 			out.add(fn != null ? fn : varargSlot ? emitter.expr(a) : typedArg(emitter.adaptArg(a, mb, i), pt[i], a.resolveTypeBinding()));
 		}
+		// A platform assumption at the top of a test RUN_DESPITE_UPSTREAM lists guards it against a failure this port does not
+		// have: emit the condition that never skips, so the message still sits next to the code it explains.
+		if (q.equals(API + "Assumptions") && first == 0 && !out.isEmpty() && pt.length > 0 && pt[0].isPrimitive()
+				&& pt[0].getName().equals("boolean") && (name.equals("AssumeTrue") || name.equals("AssumeFalse"))
+				&& runsDespiteUpstream(mi)) {
+			out.set(0, name.equals("AssumeTrue") ? "true" : "false");
+		}
 		return "junit." + name + typeArg + "(" + String.join(", ", out) + ")";
+	}
+
+	/** Whether the innermost method around this call is one RUN_DESPITE_UPSTREAM lists, as class#method. */
+	private static boolean runsDespiteUpstream(ASTNode call) {
+		for (ASTNode n = call.getParent(); n != null; n = n.getParent()) {
+			if (!(n instanceof MethodDeclaration md)) continue;
+			for (ASTNode t = md.getParent(); t != null; t = t.getParent()) {
+				if (t instanceof AbstractTypeDeclaration td) {
+					return RUN_DESPITE_UPSTREAM.contains(td.resolveBinding().getErasure().getQualifiedName() + "#" + md.getName().getIdentifier());
+				}
+			}
+			return false;
+		}
+		return false;
 	}
 
 	/** The shim takes any: an untyped Go constant would arrive as int/float64, not Java's int32/float32. */
@@ -256,7 +311,10 @@ final class TestEmitter {
 		for (String a : anns) {
 			if (a.startsWith("org.junit.") && !KNOWN.contains(a)) return EmitUtil.goStringLiteral("unsupported annotation @" + a);
 		}
-		String notRun = NOT_RUN_UPSTREAM.get(cls.getErasure().getQualifiedName() + "#" + mb.getName());
+		String key = cls.getErasure().getQualifiedName() + "#" + mb.getName();
+		// Upstream's own platform conditions do not describe this port: see RUN_DESPITE_UPSTREAM.
+		if (RUN_DESPITE_UPSTREAM.contains(key)) return null;
+		String notRun = NOT_RUN_UPSTREAM.get(key);
 		if (notRun != null) return EmitUtil.goStringLiteral(notRun);
 		List<IAnnotationBinding> all = new ArrayList<>(List.of(mb.getAnnotations()));
 		for (ITypeBinding t = cls; t != null; t = t.getSuperclass()) all.addAll(List.of(t.getAnnotations()));

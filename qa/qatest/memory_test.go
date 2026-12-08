@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -125,6 +126,11 @@ const growthChildEnv = "QATEST_GROWTH_CHILD"
 // TestSessionCheckGrowthFails runs a growth over the limit in a child test, since the test itself must
 // pass: the threshold fails the child with the figures, which its exit code and output show.
 func TestSessionCheckGrowthFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// The subject is the child's failure, and the child needs serveFake: where that skips, the
+		// child skips too, and a skipped child exits 0 the way a pass does.
+		t.Skip(noFakeServer)
+	}
 	if os.Getenv(growthChildEnv) == "" {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestSessionCheckGrowthFails$")
 		cmd.Env = append(os.Environ(), growthChildEnv+"=1")

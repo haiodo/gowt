@@ -11,13 +11,16 @@ import (
 	"github.com/haiodo/gowt/qa/client"
 )
 
+// noFakeServer is why a test that dials serveFake skips on Windows.
+const noFakeServer = "Windows apps fall back to a loopback port; a fake server needs no test of its own there"
+
 // serveFake serves answer on a unix socket in a directory whose path is short, the way a QA app serves
 // on the socket qatest gives it: one JSON request per line, one response. It needs no display and no
 // toolkit.
 func serveFake(t *testing.T, answer func(client.Request) client.Response) *client.Client {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("Windows apps fall back to a loopback port; a fake server needs no test of its own there")
+		t.Skip(noFakeServer)
 	}
 	d, err := os.MkdirTemp("/tmp", "qatest-fake")
 	if err != nil {

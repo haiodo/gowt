@@ -144,7 +144,8 @@ fuzz: ## 20s of fuzzing on the qa protocol decoders
 
 # @latest on purpose: govulncheck is a tool, not a dependency of the module, and the advisory database
 # it reads is remote anyway; a pin here would only age. Keep it out of go.mod/go.sum.
-# A stdlib finding means the local Go predates the fix (net/http, http2: go1.27.2/go1.27.4); update Go.
+# A stdlib finding means the local Go predates the fix (net/http, http2: go1.27.2/go1.27.4; crypto/x509: go1.27.3):
+# the `go` line of go.mod asks for 1.27.4, so build with a Go at least that new.
 vuln: ## govulncheck the module against the vulnerability database
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 

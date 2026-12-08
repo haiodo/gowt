@@ -8,7 +8,8 @@ Next: the [getting started](README.md) page. A quick hello is in [`examples/hell
 go get github.com/haiodo/gowt@latest
 ```
 
-Needs Go 1.27 (`go` line of `go.mod`). No cgo, no C toolchain, no Java: the generated code is committed and the OS libraries are
+Needs Go 1.27, at least patch 1.27.4 (`go` line of `go.mod`): below that patch `make vuln` is red on the standard library
+itself (`net/http`, `crypto/x509`). No cgo, no C toolchain, no Java: the generated code is committed and the OS libraries are
 loaded at run time. Cross-compiling works from any host (`GOOS=windows go build`).
 
 The default application name is the executable's base name (without `.exe`); `gowt.SetAppName(name)` overrides it; call it before `gowt.Run`.
@@ -31,7 +32,7 @@ The `webview` package on Linux also needs WebKitGTK 4.1: `libwebkit2gtk-4.1-0` o
 
 ## Requirements and troubleshooting by OS
 
-Every OS: Go 1.27 or newer on `PATH` (`go version`) and network access for the first `go get`. A Go older than 1.21 cannot switch toolchains (not run here); Go 1.21 to 1.26 downloads the 1.27 toolchain by itself on the first build (`go: downloading go1.27.x`, about 75 MB), which needs the same network and disk as an install. `GOTOOLCHAIN=local` turns that off and gives `go: go.mod requires go >= 1.27 (running go 1.2x; GOTOOLCHAIN=local)`. Distribution packages are too old for that (Ubuntu 22.04 `golang-go` is 1.18, 24.04 is 1.22, 26.04 is 1.26): install Go from go.dev.
+Every OS: Go 1.27.4 or newer on `PATH` (`go version`) and network access for the first `go get`. A Go older than 1.21 cannot switch toolchains (not run here); Go 1.21 to 1.27.3 downloads the 1.27.4 toolchain by itself on the first build (`go: downloading go1.27.4`, about 75 MB), which needs the same network and disk as an install. `GOTOOLCHAIN=local` turns that off and gives `go: go.mod requires go >= 1.27.4 (running go 1.2x; GOTOOLCHAIN=local)`. Distribution packages are too old for that (Ubuntu 22.04 `golang-go` is 1.18, 24.04 is 1.22, 26.04 is 1.26): install Go from go.dev.
 
 Disk: a cold build of `examples/hello` filled a build cache of 113 to 228 MB on Linux arm64 (Go 1.27.3) and about 750 MB on macOS (a cache that also held other targets, so the figure is an upper bound), plus 71 MB of module cache. The first build took 1.5 to 2 minutes on Linux arm64 in Docker and about 15 s on a Mac. Memory: compiling package `swt` peaked at 1.9 GB resident on macOS (`/usr/bin/time -l go build`); six such builds at once in a 12 GB Docker VM ended with `github.com/haiodo/gowt/swt: /usr/local/go/pkg/tool/linux_arm64/compile: signal: killed`. On a small VM or container give it 3 GB or more. A near-full system drive is the usual cause of a failed first build.
 

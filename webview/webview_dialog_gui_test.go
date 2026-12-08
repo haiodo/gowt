@@ -56,7 +56,8 @@ func TestWebViewScriptDialogs(t *testing.T) {
 			w.SetSize(400, 300)
 			w.Show()
 			wv.Navigate("app://host/index.html")
-			deadline := time.Now().Add(30 * time.Second)
+			// Must stay above the backend's creation watchdog (60 s), or the window closes before it can report.
+			deadline := time.Now().Add(90 * time.Second)
 			var tick func()
 			tick = func() {
 				if len(msgs) > 0 || time.Now().After(deadline) {

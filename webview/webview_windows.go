@@ -15,8 +15,9 @@ import (
 	"github.com/haiodo/gowt/swt"
 )
 
-// creationTimeout is in milliseconds; a cold WebView2 start takes a few seconds.
-const creationTimeout = 20000
+// creationTimeout is in milliseconds and only guards against creation callbacks that never arrive at all:
+// a cold WebView2 start on a CI runner has been measured at 16 s, so a 20 s budget sat inside the normal spread.
+const creationTimeout = 60000
 
 type disposeFunc func()
 

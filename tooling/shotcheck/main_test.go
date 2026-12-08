@@ -120,14 +120,18 @@ func TestCheck(t *testing.T) {
 	}
 
 	missing, waiting, stale := check(root, sets, pending)
+	// The gate prints a missing set as collect's example name, which keeps its slashes, and then
+	// the files as filepath.Join builds them: img builds a file the same way, so the test is
+	// platform neutral while the message stays platform native.
+	img := func(base, os string) string { return filepath.Join("docs/img", base+"-"+os+".png") }
 	wantMissing := []string{
-		"examples/gfxcanvas: docs/img/example-gfxcanvas-linux.png",
-		"examples/print: docs/img/example-print-macos.png, docs/img/example-print-windows.png, docs/img/example-print-linux.png",
+		"examples/gfxcanvas: " + img("example-gfxcanvas", "linux"),
+		"examples/print: " + img("example-print", "macos") + ", " + img("example-print", "windows") + ", " + img("example-print", "linux"),
 	}
 	if strings.Join(missing, "|") != strings.Join(wantMissing, "|") {
 		t.Fatalf("missing = %v, want %v", missing, wantMissing)
 	}
-	wantWaiting := "examples/chatmock (docs/img/example-chatmock-macos.png, docs/img/example-chatmock-windows.png, docs/img/example-chatmock-linux.png)"
+	wantWaiting := "examples/chatmock (" + img("example-chatmock", "macos") + ", " + img("example-chatmock", "windows") + ", " + img("example-chatmock", "linux") + ")"
 	if len(waiting) != 1 || waiting[0] != wantWaiting {
 		t.Fatalf("waiting = %v, want %q", waiting, wantWaiting)
 	}

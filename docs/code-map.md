@@ -216,7 +216,7 @@ Packages: `webview`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
-| WebView facade API, navigation, scripts, inspector | `webview/webview.go`, `webview/optional.go` | `webview/webview_{darwin,linux,windows}.go` | `webview/webview_gui_test.go`, `webview/inspector_test.go` | `cmd/webviewdemo`, `cmd/minibrowser` |
+| WebView facade API, navigation, scripts, inspector, named calls | `webview/webview.go`, `webview/bridge.go`, `webview/optional.go` | `webview/webview_{darwin,linux,windows}.go` | `webview/webview_gui_test.go`, `webview/bridge_test.go`, `webview/inspector_test.go` | `cmd/webviewdemo`, `cmd/minibrowser`, `examples/hybrid` |
 | Hybrid app example: a native Tree drives the page, the page calls back | - | - | - | `examples/hybrid`; [webview-browser.md](webview-browser.md#hybrid-app) |
 | WKWebView bridge (macOS) | `webview/webview_darwin.go` | darwin | `webview/export_darwin_test.go` | [webview-browser.md](webview-browser.md) |
 | WebView2 bridge (Windows) | `webview/wv2_*.go` | windows | `webview/webview_windows_test.go`, `webview/wv2_util_test.go`, `webview/export_windows_test.go` | [webview-browser.md](webview-browser.md) |

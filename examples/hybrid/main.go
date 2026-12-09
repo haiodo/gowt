@@ -6,7 +6,6 @@ package main
 
 import (
 	"embed"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/url"
@@ -26,6 +25,17 @@ type document struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	Group string `json:"-"`
+}
+
+// saveRequest is the page's save call: the id of the document to save.
+type saveRequest struct {
+	ID string `json:"id"`
+}
+
+// saveReply is what the page gets back: the title of the saved document, so the page needs no second
+// call to learn it.
+type saveReply struct {
+	Title string `json:"title"`
 }
 
 var documents = []document{
@@ -166,23 +176,17 @@ func run(app *gowt.App) {
 		return
 	}
 
-	save := func(args json.RawMessage) (any, error) {
-		var req struct {
-			ID string `json:"id"`
-		}
-		if err := json.Unmarshal(args, &req); err != nil {
-			return nil, err
-		}
+	save := func(req saveRequest) (saveReply, error) {
 		d, ok := byID[req.ID]
 		if !ok {
-			return nil, fmt.Errorf("no document %q", req.ID)
+			return saveReply{}, fmt.Errorf("no document %q", req.ID)
 		}
 		current = d.ID
 		w.SetTitle("Hybrid: " + d.Title + " (saved)")
 		remember(d.ID)
-		return map[string]string{"title": d.Title}, nil
+		return saveReply{Title: d.Title}, nil
 	}
-	recentList := func(json.RawMessage) (any, error) {
+	recentList := func(struct{}) ([]string, error) {
 		titles := make([]string, len(recentIDs))
 		for i, id := range recentIDs {
 			titles[i] = byID[id].Title
@@ -198,8 +202,8 @@ func run(app *gowt.App) {
 		}
 	}
 	check(wv.HandleScheme("app", servePage))
-	check(wv.Handle("save", save))
-	check(wv.Handle("recent", recentList))
+	check(webview.Handle(wv, "save", save))
+	check(webview.Handle(wv, "recent", recentList))
 
 	w.Show()
 	wv.Navigate("app://localhost/")

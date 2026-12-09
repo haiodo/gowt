@@ -609,6 +609,111 @@ func TestWebViewBridge(t *testing.T) {
 	}
 }
 
+// typedHTML and typedJS call a command registered through the typed Handle: a struct argument,
+// a field of the wrong type, a handler error and a command without arguments.
+const typedHTML = `<title>typed</title><body><script src="/typed.js"></script>`
+
+const typedJS = `window.__r = [];
+gowt.invoke("add", {a: 2, b: 3}).then(function (v) { window.__r.push("add:" + v.total) },
+  function (e) { window.__r.push("add:" + e.message) });
+gowt.invoke("add", {a: "x", b: 3}).then(function () { window.__r.push("bad:ok") },
+  function (e) { window.__r.push("bad:" + e.message) });
+gowt.invoke("fail", {a: 1}).then(function () { window.__r.push("fail:ok") },
+  function (e) { window.__r.push("fail:" + e.message) });
+gowt.invoke("ping").then(function (v) { window.__r.push("ping:" + JSON.stringify(v)) },
+  function (e) { window.__r.push("ping:" + e.message) });`
+
+func TestWebViewTyped(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	type addArgs struct {
+		A int `json:"a"`
+		B int `json:"b"`
+	}
+	type addReply struct {
+		Total int `json:"total"`
+	}
+	var joined string
+	var finished int
+	var err error
+	onMain(func() {
+		err = g.Run(func(app *g.App) {
+			w := app.Window("webview-typed")
+			var host *g.Panel
+			w.Add(g.Fill(g.Grow(), g.Ref(&host)))
+			wv, e := webview.New(host, webview.Options{})
+			if e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
+				switch {
+				case strings.HasSuffix(r.URL, "/index.html"):
+					return &webview.Response{MimeType: "text/html", Body: []byte(typedHTML)}
+				case strings.HasSuffix(r.URL, "/typed.js"):
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(typedJS)}
+				}
+				return nil
+			})
+			add := func(a addArgs) (addReply, error) { return addReply{Total: a.A + a.B}, nil }
+			if e := webview.Handle(wv, "add", add); e != nil {
+				t.Errorf("Handle add: %v", e)
+			}
+			if e := webview.Handle(wv, "add", add); e == nil {
+				t.Error("a duplicate name was accepted")
+			}
+			webview.Handle(wv, "fail", func(addArgs) (addReply, error) {
+				return addReply{}, errors.New("boom")
+			})
+			webview.Handle(wv, "ping", func(struct{}) (struct{}, error) { return struct{}{}, nil })
+			wv.OnNavigationFinished = func(string) { finished++ }
+			w.SetSize(400, 300)
+			w.Show()
+
+			read := func() {
+				wv.Eval(`window.__r.join("|")`, func(r string, e error) {
+					var s string
+					if e == nil && json.Unmarshal([]byte(r), &s) == nil {
+						joined = s
+					}
+				})
+			}
+			settled := func() bool {
+				for _, want := range []string{"add:5", "bad:webview: add: json: cannot unmarshal string into Go struct field addArgs.a of type int", "fail:boom", "ping:{}"} {
+					if !strings.Contains(joined, want) {
+						return false
+					}
+				}
+				return true
+			}
+			wv.Navigate("app://host/index.html")
+			deadline := time.Now().Add(30 * time.Second)
+			var tick func()
+			tick = func() {
+				if finished > 0 {
+					read()
+				}
+				if finished > 0 && settled() {
+					w.Close()
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Errorf("typed commands: finished=%d joined=%q", finished, joined)
+					w.Close()
+					return
+				}
+				app.After(20*time.Millisecond, tick)
+			}
+			tick()
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The app page may call Go and its scheme answers carry the default policy: an inline script is blocked,
 // a script served by the same scheme runs, and the bridge script itself is not affected.
 func TestWebViewSecurity(t *testing.T) {

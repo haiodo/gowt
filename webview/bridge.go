@@ -166,6 +166,28 @@ func (w *WebView) Handle(name string, fn func(args json.RawMessage) (any, error)
 	return nil
 }
 
+// Handle registers fn as a typed window.gowt.invoke(name, args): the page's arguments unmarshal
+// into T and the result of R marshals into the reply. It registers through WebView.Handle, so the
+// rules and the reply are the same; an argument that does not fit T rejects with the unmarshal
+// error, which names the field. T = struct{} takes a call without arguments, and R = struct{}
+// answers {}. The generator of the page's types reads these registrations.
+func Handle[T, R any](w *WebView, name string, fn func(T) (R, error)) error {
+	if fn == nil {
+		return errors.New("webview: a nil handler")
+	}
+	return w.Handle(name, func(args json.RawMessage) (any, error) {
+		var in T
+		if err := json.Unmarshal(args, &in); err != nil {
+			return nil, fmt.Errorf("webview: %s: %w", name, err)
+		}
+		out, err := fn(in)
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
 // Emit calls the page's window.gowt.on subscribers of name with data as JSON. Only the page on screen
 // gets it: there is no queue, so a subscriber hears what was emitted after it subscribed.
 func (w *WebView) Emit(name string, data any) {

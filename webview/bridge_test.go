@@ -108,3 +108,60 @@ func TestBridgeHandle(t *testing.T) {
 		t.Error("Handle after the first load was accepted")
 	}
 }
+
+// The typed form registers the same untyped handler, so the reply envelope and the reject of a
+// handler error are the ones the page already knows; only the argument unmarshal is added.
+func TestBridgeHandleTyped(t *testing.T) {
+	type addArgs struct {
+		A int `json:"a"`
+		B int `json:"b"`
+	}
+	type addReply struct {
+		Total int `json:"total"`
+	}
+	w := &WebView{e: fakeEngine{}}
+	add := func(a addArgs) (addReply, error) { return addReply{Total: a.A + a.B}, nil }
+	if err := Handle(w, "add", add); err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+	if err := Handle(w, "add", add); err == nil {
+		t.Error("a duplicate name was accepted")
+	}
+	if err := Handle[struct{}, struct{}](w, "nil", nil); err == nil {
+		t.Error("a nil handler was accepted")
+	}
+	Handle(w, "fail", func(addArgs) (addReply, error) { return addReply{}, errors.New("boom") })
+	Handle(w, "panic", func(addArgs) (addReply, error) { panic("boom") })
+	Handle(w, "ping", func(struct{}) (struct{}, error) { return struct{}{}, nil })
+
+	const prefix = "window.gowt&&window.gowt._reply(9,"
+	cases := []struct {
+		name string
+		call call
+		ok   bool
+		want string
+	}{
+		{"result", call{id: 9, name: "add", args: json.RawMessage(`{"a":2,"b":3}`)}, true, `{"total":5}`},
+		{"no arguments", call{id: 9, name: "ping", args: json.RawMessage("null")}, true, "{}"},
+		{"broken JSON", call{id: 9, name: "add", args: json.RawMessage(`{"a":`)}, false, "unexpected end of JSON input"},
+		{"wrong type", call{id: 9, name: "add", args: json.RawMessage(`{"a":"x","b":3}`)}, false, "cannot unmarshal string into Go struct field addArgs.a of type int"},
+		{"handler error", call{id: 9, name: "fail", args: json.RawMessage(`{"a":1}`)}, false, `"message":"boom"`},
+		{"panic", call{id: 9, name: "panic", args: json.RawMessage(`{"a":1}`)}, false, "panic: boom"},
+	}
+	for _, c := range cases {
+		got := w.bridge.answer(c.call)
+		if !strings.HasPrefix(got, prefix) {
+			t.Errorf("%s: answer = %q, want prefix %q", c.name, got, prefix)
+		}
+		wantOK := "false"
+		if c.ok {
+			wantOK = "true"
+		}
+		if !strings.HasPrefix(got, prefix+wantOK+",") {
+			t.Errorf("%s: answer = %q, want ok=%s", c.name, got, wantOK)
+		}
+		if !strings.Contains(got, c.want) {
+			t.Errorf("%s: answer = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

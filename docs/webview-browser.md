@@ -64,6 +64,7 @@ const off = window.gowt.on("tick", d => console.log(d.n));       // returns an u
 ```
 
 - `Handle` registers before the first load, like `HandleScheme`; a repeated name or a late registration is an error. The handler runs on the UI thread, and its error, a panic, an unknown name or arguments that are not JSON reject the promise with `{message}`.
+- `webview.Handle[T, R](wv, name, func(T) (R, error))` is the typed form, the one `examples/hybrid` uses: the page's arguments unmarshal into `T` and the result of `R` marshals back, so the handler reads as a plain function, and an argument that does not fit `T` rejects with the unmarshal error that names the field (`json: cannot unmarshal string into Go struct field saveRequest.id of type string`). `T = struct{}` takes a call without arguments (`gowt.invoke("recent")`) and `R = struct{}` answers `{}`. Registration, the reply envelope and the `{message}` reject are those of `Handle`, so the page cannot tell which form registered a name; the generator of the page's types reads these registrations.
 - `Emit` reaches the subscribers of the page on screen. There is no queue, so a subscriber hears only what was emitted after it subscribed.
 - `window.gowt.postMessage` and `OnMessage` keep working for plain page messages.
 

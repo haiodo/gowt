@@ -74,6 +74,8 @@ make release      # stripped binaries into bin/release/ with a size per binary
 make app          # macOS .app bundles of demos, ad-hoc signed
 ```
 
+A CI run that ends red because a job never got a hosted runner is rerun once by `.github/workflows/rerun.yml`.
+
 A new failing test fails `make test-swt`; the expected file records every non-pass test with a reason (`UNDESCRIBED` until one is written). `make test-swt-update` and `test-jface-update` rewrite it.
 
 ## QA driver

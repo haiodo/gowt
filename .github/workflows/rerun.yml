@@ -1,0 +1,54 @@
+name: rerun
+
+# A hosted runner sometimes never takes a job: the job has no steps and ends "cancelled" while the
+# other jobs of the run are green. GitHub annotates it and warns about the macOS arm64 queue.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    runs-on: ubuntu-24.04
+    if: github.event.workflow_run.conclusion == 'failure'
+    steps:
+      - name: Rerun the run if a job never got a runner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+
+          # A rerun raises the attempt to 2: the guard keeps the workflow from rerunning itself forever.
+          if [ "$ATTEMPT" -ge 2 ]; then
+            echo "run $RUN_ID attempt $ATTEMPT: the rerun already happened, not rerunning again"
+            exit 0
+          fi
+
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate --jq \
+            '.jobs[] | select((.steps | length) == 0 and (.conclusion == "failure" or .conclusion == "cancelled")) | .id')
+
+          unacquired=0
+          while read -r id; do
+            [ -n "$id" ] || continue
+            messages=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+            # Only a job the queue never handed to a runner is retried; a real failure waits for a fix.
+            if grep -qF 'The job was not acquired by Runner' <<< "$messages"; then
+              echo "job $id has no steps and never got a runner"
+              unacquired=1
+            fi
+          done <<< "$jobs"
+
+          if [ "$unacquired" -eq 0 ]; then
+            echo "run $RUN_ID has no job that missed its runner: nothing to rerun"
+            exit 0
+          fi
+
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"

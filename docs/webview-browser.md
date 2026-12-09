@@ -2,7 +2,7 @@
 
 <img src="img/art/webview-browser.png" alt="Gopher in a porthole with web pages around" width="220" align="right">
 
-Examples: [`examples/webview`](../examples/webview), [`examples/browser`](../examples/browser).
+Examples: [`examples/webview`](../examples/webview), [`examples/hybrid`](../examples/hybrid), [`examples/browser`](../examples/browser).
 
 Two packages put a web page next to native widgets. Both use the system engine, so no browser is bundled.
 
@@ -68,6 +68,10 @@ const off = window.gowt.on("tick", d => console.log(d.n));       // returns an u
 - `window.gowt.postMessage` and `OnMessage` keep working for plain page messages.
 
 A larger program is `cmd/webviewdemo` (a Tree beside a view, pages from `embed.FS`) and `cmd/minibrowser` (tabs of views).
+
+### Hybrid app
+
+`examples/hybrid` is a hybrid application from end to end. The native SWT `Tree` on the left lists the documents, and picking a leaf sends the document to the page with `Emit("doc", ...)`. The page's Save button calls `Handle("save", ...)`, which retitles the window and rebuilds the Recent branch of the tree, and a second call, `Handle("recent", ...)`, returns that list to the page. The page comes from `embed.FS` over `app://` through `HandleScheme`; neither direction needs `Eval`.
 
 ### Page security
 

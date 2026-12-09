@@ -15,8 +15,9 @@
 // required, and an entry whose set is complete is stale and must be removed.
 // The five demo examples (chatmock, gfxcanvas, gfxeditor, materialpanel,
 // panesoverlay) are re-shot in task 04; the other eleven by the same
-// docs-shots run. examples/livereload was added after that run and its set
-// waits for the same re-shoot on all three stands (macOS, Windows, Linux).
+// docs-shots run. examples/livereload and examples/hybrid were added after that
+// run, and their sets wait for the same re-shoot on all three stands (macOS,
+// Windows, Linux).
 package main
 
 import (
@@ -42,6 +43,7 @@ var pendingSets = map[string]bool{
 	"examples/counter":       true,
 	"examples/gfxcanvas":     true,
 	"examples/gfxeditor":     true,
+	"examples/hybrid":        true,
 	"examples/livereload":    true,
 	"examples/materialpanel": true,
 	"examples/openfiles":     true,

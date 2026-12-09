@@ -111,6 +111,7 @@ Start at [docs/README.md](docs/README.md). The public development plan is in [RO
 | One layout for three systems | [cross-platform-look](docs/cross-platform-look.md) | - |
 | Icons | [icons](docs/icons.md) | [icons](examples/icons) |
 | Web view | [webview-browser](docs/webview-browser.md) | [webview](examples/webview) |
+| Hybrid app: a native tree and a web page | [webview-browser](docs/webview-browser.md#hybrid-app) | [hybrid](examples/hybrid) |
 | Testing with the QA driver | [qa](docs/qa.md) | [qa](examples/qa) |
 | Editing an app while it runs (live reload) | [live-reload](docs/live-reload.md) | [livereload](examples/livereload) |
 

@@ -120,9 +120,11 @@ func goString(p uintptr) string {
 	return string(utf16.Decode(unsafe.Slice((*uint16)(q), n)))
 }
 
-// evalWrapper makes ExecuteScript report script errors: the runtime gives "null" for a throw.
+// evalWrapper makes ExecuteScript report script errors, for which the runtime gives "null", and the
+// value as JSON text, which it does not: the result must stay one expression, and no eval is used, so a
+// page policy does not block it.
 func evalWrapper(js string) string {
-	return "(function(){try{return {v:" + js + "}}catch(e){return {e:String(e&&e.stack||e)}}})()"
+	return "(function(){try{return {v:JSON.stringify(" + js + ")}}catch(e){return {e:String(e&&e.stack||e)}}})()"
 }
 
 // evalResult decodes the JSON ExecuteScript returns for evalWrapper's object.

@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// fakeEngine gives the few engine methods Handle reads; the embedded nil interface supplies the rest.
+// fakeEngine gives the few engine methods Handle, HandleScheme and AllowOrigin read; the embedded nil
+// interface supplies the rest.
 type fakeEngine struct {
 	engine
 	started bool
@@ -15,21 +16,24 @@ type fakeEngine struct {
 
 func (f fakeEngine) pageStarted() bool { return f.started }
 
+func (f fakeEngine) handleScheme(string, SchemeHandler) error { return nil }
+
 func TestBridgeParse(t *testing.T) {
 	cases := []struct {
-		msg  string
-		ok   bool
-		id   int64
-		name string
-		args string
+		msg   string
+		ok    bool
+		id    int64
+		name  string
+		args  string
+		token string
 	}{
-		{`{"gowtInvoke":true,"id":7,"name":"echo","args":"{\"a\":1}"}`, true, 7, "echo", `{"a":1}`},
-		{`{"gowtInvoke":true,"id":8,"name":"noargs"}`, true, 8, "noargs", ""},
-		{`{"gowtInvoke":true,"id":9,"name":"bad","args":"{oops"}`, true, 9, "bad", ""},
-		{`{"gowtInvoke":false,"id":9,"name":"x","args":"null"}`, false, 0, "", ""},
-		{`{"a":1}`, false, 0, "", ""},
-		{`hello`, false, 0, "", ""},
-		{`{"gowtInvoke":`, false, 0, "", ""},
+		{`{"gowtInvoke":true,"id":7,"name":"echo","args":"{\"a\":1}","token":"t0"}`, true, 7, "echo", `{"a":1}`, "t0"},
+		{`{"gowtInvoke":true,"id":8,"name":"noargs"}`, true, 8, "noargs", "", ""},
+		{`{"gowtInvoke":true,"id":9,"name":"bad","args":"{oops","token":"t1"}`, true, 9, "bad", "", "t1"},
+		{`{"gowtInvoke":false,"id":9,"name":"x","args":"null"}`, false, 0, "", "", ""},
+		{`{"a":1}`, false, 0, "", "", ""},
+		{`hello`, false, 0, "", "", ""},
+		{`{"gowtInvoke":`, false, 0, "", "", ""},
 	}
 	for _, c := range cases {
 		got, ok := parseCall(c.msg)
@@ -39,8 +43,8 @@ func TestBridgeParse(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if got.id != c.id || got.name != c.name || string(got.args) != c.args {
-			t.Errorf("parseCall(%s) = %+v, want id=%d name=%q args=%q", c.msg, got, c.id, c.name, c.args)
+		if got.id != c.id || got.name != c.name || string(got.args) != c.args || got.token != c.token {
+			t.Errorf("parseCall(%s) = %+v, want id=%d name=%q args=%q token=%q", c.msg, got, c.id, c.name, c.args, c.token)
 		}
 	}
 }

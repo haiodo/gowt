@@ -4,8 +4,11 @@
 package webview
 
 import (
-	"encoding/json"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/haiodo/gowt/internal/shot"
 	"github.com/haiodo/gowt/swt"
@@ -14,6 +17,10 @@ import (
 type Options struct {
 	// Inspectable lets Safari's Web Inspector attach (macOS 13.3+).
 	Inspectable bool
+
+	// ContentSecurityPolicy is the policy the answers of a SchemeHandler carry, unless the handler set
+	// a Content-Security-Policy header itself. Empty means the default policy, "none" means no header.
+	ContentSecurityPolicy string
 
 	// host is set by NewOn: an engine that can use it as the hosting Composite does, the others put a child in it.
 	host *swt.Composite
@@ -43,7 +50,16 @@ type WebView struct {
 
 	e engine
 
-	bridge   bridge
+	bridge bridge
+
+	// token is what every call from the page must carry; only the top frame is given it.
+	token string
+	// csp goes on the scheme answers, "" for none.
+	csp string
+	// origins are the foreign origins AllowOrigin allowed; schemes are those HandleScheme serves.
+	origins map[string]bool
+	schemes map[string]bool
+
 	disposed bool
 }
 
@@ -53,6 +69,9 @@ type engine interface {
 	setHTML(html, baseURL string)
 	eval(js string, done func(result string, err error))
 	addScript(js string)
+	// addScriptTopFrame runs js at document start in the top frame only, so a frame of another origin
+	// never sees it.
+	addScriptTopFrame(js string)
 	goBack()
 	goForward()
 	reload()
@@ -70,13 +89,18 @@ type Container interface{ AsComposite() *swt.Composite }
 // so that the view takes its whole area. The native view is created at the first load, so
 // HandleScheme and AddScript must come before it.
 func New(parent Container, opts Options) (*WebView, error) {
-	w := &WebView{}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return nil, fmt.Errorf("webview: no random token: %w", err)
+	}
+	w := &WebView{token: hex.EncodeToString(b), csp: cspFor(opts.ContentSecurityPolicy)}
 	e, err := newEngine(w, parent.AsComposite(), opts)
 	if err != nil {
 		return nil, err
 	}
 	w.e = e
 	e.addScript(bridgeScript)
+	e.addScriptTopFrame(tokenScript(w.token))
 	shot.WebViewCreated()
 	return w, nil
 }
@@ -111,16 +135,25 @@ func (w *WebView) SetHTML(html, baseURL string) { w.e.setHTML(html, baseURL) }
 // AddScript runs js at document start, before page scripts, in every page loaded afterwards.
 func (w *WebView) AddScript(js string) { w.e.addScript(js) }
 
-// HandleScheme serves scheme:// URLs from Go. It fails once the page has been loaded.
+// HandleScheme serves scheme:// URLs from Go and allows the pages of scheme to call Go. Its answers
+// carry Options.ContentSecurityPolicy. It fails once the page has been loaded.
 func (w *WebView) HandleScheme(scheme string, h SchemeHandler) error {
-	return w.e.handleScheme(scheme, h)
+	if err := w.e.handleScheme(scheme, h); err != nil {
+		return err
+	}
+	if w.schemes == nil {
+		w.schemes = map[string]bool{}
+	}
+	w.schemes[strings.ToLower(scheme)] = true
+	return nil
 }
 
-// Eval runs js as a global script and reports its value as JSON text ("" for undefined), or the
-// script error, asynchronously.
+// Eval runs js as a script and reports its completion value as JSON text ("" for undefined), or the
+// script error, asynchronously. The script goes to the evaluate call of the engine, which the page's
+// Content-Security-Policy does not restrict; Windows needs a single expression, its runtime reports the
+// value of one.
 func (w *WebView) Eval(js string, done func(result string, err error)) {
-	q, _ := json.Marshal(js)
-	w.e.eval("JSON.stringify((0,eval)("+string(q)+"))", done)
+	w.e.eval(js, done)
 }
 
 func (w *WebView) GoBack()    { w.e.goBack() }

@@ -22,14 +22,15 @@ type disposeFunc func()
 func (f disposeFunc) WidgetDisposed(*swt.DisposeEvent) { f() }
 
 type wkEngine struct {
-	w       *WebView
-	host    *swt.Composite
-	opts    Options
-	schemes map[string]SchemeHandler
-	scripts []string
-	v       *webkit.View
-	policy  func(url string, mainFrame bool) bool
-	call    func(msg string) string
+	w          *WebView
+	host       *swt.Composite
+	opts       Options
+	schemes    map[string]SchemeHandler
+	scripts    []string
+	topScripts []string
+	v          *webkit.View
+	policy     func(url string, mainFrame bool) bool
+	call       func(msg string) string
 
 	// related is the opener of a view made by NewWindow.NewOn.
 	related    *wkEngine
@@ -92,9 +93,12 @@ func (e *wkEngine) start() *webkit.View {
 	} else {
 		v, _ = webkit.New(cfg)
 	}
+	for _, js := range e.topScripts {
+		v.AddScriptTopFrame(js)
+	}
 	w := e.w
-	v.Message = func(m string) {
-		if w.bridgeMessage(m) {
+	v.Message = func(m, origin string) {
+		if w.bridgeMessage(m, origin) {
 			return
 		}
 		if w.OnMessage != nil {
@@ -157,6 +161,7 @@ func (e *wkEngine) serve(url, method string) (int, map[string]string, []byte) {
 	if r == nil {
 		return 404, nil, nil
 	}
+	r = e.w.withPolicy(r)
 	headers := map[string]string{}
 	for k, v := range r.Headers {
 		headers[k] = v
@@ -197,6 +202,14 @@ func (e *wkEngine) addScript(js string) {
 		return
 	}
 	e.scripts = append(e.scripts, js)
+}
+
+func (e *wkEngine) addScriptTopFrame(js string) {
+	if e.v != nil {
+		e.v.AddScriptTopFrame(js)
+		return
+	}
+	e.topScripts = append(e.topScripts, js)
 }
 
 func (e *wkEngine) handleScheme(scheme string, h SchemeHandler) error {

@@ -27,7 +27,7 @@ const bridgeScript = `(function () {
       }
       pending[id] = {resolve: resolve, reject: reject};
       try {
-        g.postMessage(JSON.stringify({gowtInvoke: true, id: id, name: String(name), args: text}));
+        g.postMessage(JSON.stringify({gowtInvoke: true, id: id, name: String(name), args: text, token: window.gowtToken || ""}));
       } catch (e) {
         delete pending[id];
         reject({message: String(e)});
@@ -60,9 +60,10 @@ const bridgeScript = `(function () {
 
 // call is one window.gowt.invoke request; args is nil when the page sent no valid JSON text.
 type call struct {
-	id   int64
-	name string
-	args json.RawMessage
+	id    int64
+	name  string
+	args  json.RawMessage
+	token string
 }
 
 // bridge is the Go half of the calls: Handle fills handlers before the first load, answer runs one.
@@ -71,12 +72,14 @@ type bridge struct {
 }
 
 // envelope is the message the page bridge posts; gowtInvoke is what tells it from a page's own
-// window.gowt.postMessage text, which must still reach OnMessage.
+// window.gowt.postMessage text, which must still reach OnMessage. token is the view's, which only the
+// top frame was given.
 type envelope struct {
 	GowtInvoke bool    `json:"gowtInvoke"`
 	ID         int64   `json:"id"`
 	Name       string  `json:"name"`
 	Args       *string `json:"args"`
+	Token      string  `json:"token"`
 }
 
 func parseCall(m string) (call, bool) {
@@ -87,7 +90,7 @@ func parseCall(m string) (call, bool) {
 	if json.Unmarshal([]byte(m), &e) != nil || !e.GowtInvoke {
 		return call{}, false
 	}
-	c := call{id: e.ID, name: e.Name}
+	c := call{id: e.ID, name: e.Name, token: e.Token}
 	if e.Args != nil && json.Valid([]byte(*e.Args)) {
 		c.args = json.RawMessage(*e.Args)
 	}
@@ -142,7 +145,8 @@ func errorJSON(msg string) []byte {
 }
 
 // Handle registers fn as window.gowt.invoke(name, args) in the page. It must run before the first
-// load, like HandleScheme; the reply resolves with fn's result as JSON or rejects with its error.
+// load, like HandleScheme; the reply resolves with fn's result as JSON or rejects with its error. A
+// call is served only from the page of an allowed origin, with the token of the top frame.
 func (w *WebView) Handle(name string, fn func(args json.RawMessage) (any, error)) error {
 	switch {
 	case name == "":
@@ -177,9 +181,10 @@ func (w *WebView) Emit(name string, data any) {
 }
 
 // bridgeMessage handles a call from the page and reports whether the message was one, so that
-// OnMessage sees only the page's own messages. The handler runs on the UI thread, not in the
-// engine's callback.
-func (w *WebView) bridgeMessage(m string) bool {
+// OnMessage sees only the page's own messages. origin is what the engine reports of the sender: its
+// document URL or its origin, "" when the engine cannot tell. The handler runs on the UI thread, not
+// in the engine's callback, and only for a call that carries the token and comes from an allowed origin.
+func (w *WebView) bridgeMessage(m, rawOrigin string) bool {
 	c, ok := parseCall(m)
 	if !ok {
 		return false
@@ -192,8 +197,13 @@ func (w *WebView) bridgeMessage(m string) bool {
 	if d == nil || d.IsDisposed() {
 		return true
 	}
+	origin := originOf(rawOrigin)
 	d.AsyncExec(jrt.NewRunnable(func() {
 		if w.disposed || ctl.IsDisposed() {
+			return
+		}
+		if why := w.denyCall(c, origin); why != "" {
+			w.e.eval(c.reply(false, errorJSON(why)), func(string, error) {})
 			return
 		}
 		w.e.eval(w.bridge.answer(c), func(string, error) {})

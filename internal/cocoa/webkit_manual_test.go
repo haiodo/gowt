@@ -64,7 +64,7 @@ func TestWKViewHeadless(t *testing.T) {
 		v := NewWKView(WKConfig{Parent: parent, Frame: NSRect{Width: 300, Height: 200}, Schemes: []string{"gowt"}})
 		defer v.Dispose()
 		got := map[string]string{}
-		v.Message = func(b string) { got["msg:"+b] = "" }
+		v.Message = func(b, origin string) { got["msg:"+b] = origin }
 		v.NavFinished = func(u string) { got["fin:"+u] = "" }
 		v.TitleChanged = func(s string) { got["title:"+s] = "" }
 		v.Scheme = func(url, method string) (int, map[string]string, []byte) {
@@ -105,6 +105,9 @@ func TestWKViewHeadless(t *testing.T) {
 		v.LoadURL("gowt://app/index.html")
 		wait("scheme message", has(`msg:{"a":1}`))
 		wait("scheme title", has("title:scheme page"))
+		if o := got[`msg:{"a":1}`]; o != "gowt://app" {
+			fatalf(t, "message origin = %q, want gowt://app", o)
+		}
 		wait("scheme finish", has("fin:gowt://app/index.html"))
 	})
 }

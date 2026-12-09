@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 )
@@ -37,7 +39,7 @@ type WKFeatures struct {
 type WKView struct {
 	View uintptr // the WKWebView
 
-	Message      func(body string)
+	Message      func(body, origin string)
 	NavStarted   func(url string)
 	NavFinished  func(url string)
 	NavFailed    func(url, err string)
@@ -122,7 +124,7 @@ func wkSetup() {
 						v.Status(goString(msg(m, "body")))
 					}
 				} else if v.Message != nil {
-					v.Message(goString(msg(m, "body")))
+					v.Message(goString(msg(m, "body")), frameOrigin(m))
 				}
 			}), "v@:@@"},
 			"webView:didStartProvisionalNavigation:": {purego.NewCallback(func(self, _, wv, nav uintptr) {
@@ -317,6 +319,30 @@ func NewWKView(cfg WKConfig) *WKView {
 // AddScript runs js at document start in pages loaded from now on.
 func (v *WKView) AddScript(js string) { v.addScript(js, false) }
 
+// AddScriptTopFrame runs js at document start in the top frame only, so a frame of another origin
+// never sees it.
+func (v *WKView) AddScriptTopFrame(js string) { v.addScript(js, true) }
+
+// frameOrigin is the origin of the frame that sent a script message, "scheme://host[:port]", or ""
+// when WebKit reports an opaque one (about:blank, data:, a sandboxed frame).
+func frameOrigin(m uintptr) string {
+	so := msg(msg(m, "frameInfo"), "securityOrigin")
+	if so == 0 {
+		return ""
+	}
+	scheme, host := goString(msg(so, "protocol")), goString(msg(so, "host"))
+	if scheme == "" || host == "" || scheme == "null" {
+		return ""
+	}
+	if strings.Contains(host, ":") { // an IPv6 literal
+		host = "[" + host + "]"
+	}
+	if port := int(int64(msg(so, "port"))); port != 0 {
+		return scheme + "://" + host + ":" + strconv.Itoa(port)
+	}
+	return scheme + "://" + host
+}
+
 func (v *WKView) addScript(js string, mainFrameOnly bool) {
 	main := uintptr(0)
 	if mainFrameOnly {
@@ -404,7 +430,7 @@ func (v *WKView) LoadHTML(html, baseURL string) {
 	msg(v.View, "loadHTMLString:baseURL:", nsString(html), base)
 }
 
-// Eval runs js in the page; done gets the result (non-strings through -description) or the error text.
+// Eval runs js and reports its completion value as JSON text ("" for undefined) or the error text.
 func (v *WKView) Eval(js string, done func(result string, err string)) {
 	blk := NewBlock(2, func(a []uintptr) {
 		if v.disposed {
@@ -414,13 +440,29 @@ func (v *WKView) Eval(js string, done func(result string, err string)) {
 			done("", goString(msg(a[1], "localizedDescription")))
 			return
 		}
-		res := a[0]
-		if res != 0 && msg(res, "isKindOfClass:", class("NSString"))&0xff == 0 {
-			res = msg(res, "description")
-		}
-		done(goString(res), "")
+		done(jsonText(a[0]), "")
 	})
 	msg(v.View, "evaluateJavaScript:completionHandler:", nsString(js), blk)
+}
+
+// jsonText is the JSON of a value evaluateJavaScript answered with. Undefined comes as no object, and
+// JSON cannot hold what NSJSONSerialization refuses, such as a function, whose description is all there is.
+func jsonText(res uintptr) string {
+	if res == 0 {
+		return ""
+	}
+	if msg(res, "isKindOfClass:", class("NSNull"))&0xff != 0 {
+		return "null"
+	}
+	d := msg(class("NSJSONSerialization"), "dataWithJSONObject:options:error:", res, 4, 0)
+	if d == 0 {
+		return goString(msg(res, "description"))
+	}
+	b := make([]byte, msg(d, "length"))
+	if len(b) > 0 {
+		msg(d, "getBytes:length:", uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	}
+	return string(b)
 }
 
 func (v *WKView) serve(task uintptr) {

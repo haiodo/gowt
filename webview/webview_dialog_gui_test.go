@@ -5,6 +5,7 @@ package webview_test
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,13 +16,15 @@ import (
 // The marker prompt of gowt.call is answered by the handler and never reaches the dialog path; the
 // page's own dialogs do, and their answers come back to the page. A native dialog would block the
 // page and fail the wait.
-const dialogHTML = `<title>d</title><script>
-var r = gowt.call("init");
+// The page's script is a file of the scheme its page comes from: the default policy runs that, while an
+// inline script would not.
+const dialogHTML = `<title>d</title><script src="/dialog.js"></script>`
+
+const dialogJS = `var r = gowt.call("init");
 var a = alert("A");
 var c = confirm("C");
 var p = prompt("P", "def");
-gowt.postMessage([r, a, c, p].join("|"));
-</script>`
+gowt.postMessage([r, a, c, p].join("|"));`
 
 func TestWebViewScriptDialogs(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
@@ -49,6 +52,9 @@ func TestWebViewScriptDialogs(t *testing.T) {
 				t.Error("engine lacks the call handler")
 			}
 			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
+				if strings.HasSuffix(r.URL, "/dialog.js") {
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(dialogJS)}
+				}
 				return &webview.Response{MimeType: "text/html", Body: []byte(dialogHTML)}
 			})
 			wv.OnMessage = func(m string) { msgs = append(msgs, m) }

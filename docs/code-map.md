@@ -220,6 +220,7 @@ Packages: `webview`.
 | WKWebView bridge (macOS) | `webview/webview_darwin.go` | darwin | `webview/export_darwin_test.go` | [webview-browser.md](webview-browser.md) |
 | WebView2 bridge (Windows) | `webview/wv2_*.go` | windows | `webview/webview_windows_test.go`, `webview/wv2_util_test.go`, `webview/export_windows_test.go` | [webview-browser.md](webview-browser.md) |
 | WebKitGTK bridge (Linux) | `webview/webview_linux.go`, `webview/cookies_linux.go` | linux | `make test-webview-linux` (GUI tests in the Linux stand) | [webview-browser.md](webview-browser.md) |
+| Page security: origin gate, top-frame token, policy | `webview/security.go`, `webview/bridge.go` | `webview/webview_{darwin,linux,windows}.go`, `internal/cocoa/webkit_manual.go`, `internal/webkit/{view,load}.go` | `webview/security_test.go`, `webview/webview_gui_test.go` | [webview-browser.md](webview-browser.md), `examples/webview` |
 
 ## browser
 

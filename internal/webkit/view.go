@@ -28,7 +28,9 @@ type Config struct {
 }
 
 type View struct {
-	Message      func(string)
+	// Message gets the text the page posted and the URL of the view's own document: WebKitGTK does not
+	// say which frame sent a script message, so the top document is what the view can report.
+	Message      func(body, sourceURL string)
 	NavStarted   func(url string)
 	NavFinished  func(url string)
 	NavFailed    func(url, msg string)
@@ -97,7 +99,7 @@ func initCallbacks() {
 	cbMessage = purego.NewCallback(func(_, val, id uintptr) {
 		defer fixSignalFlags()
 		if v := lookupView(id); v != nil && !v.disposed && v.Message != nil {
-			v.Message(takeString(jsc_value_to_string(webkit_javascript_result_get_js_value(val))))
+			v.Message(takeString(jsc_value_to_string(webkit_javascript_result_get_js_value(val))), v.URL())
 		}
 	})
 	cbLoad = purego.NewCallback(func(_, event, id uintptr) {
@@ -302,6 +304,18 @@ func (v *View) AddScript(js string) {
 	webkit_user_script_unref(us)
 }
 
+// AddScriptTopFrame runs js at document start in the top frame only, so a frame of another origin never
+// sees it.
+func (v *View) AddScriptTopFrame(js string) {
+	if v.related {
+		return // the user content manager is the opener's, which has these scripts
+	}
+	// WEBKIT_USER_CONTENT_INJECT_TOP_FRAME_ONLY = 1, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START = 0.
+	us := webkit_user_script_new(js, 1, 0, 0, 0)
+	webkit_user_content_manager_add_script(v.ucm, us)
+	webkit_user_script_unref(us)
+}
+
 func (v *View) LoadURL(url string) { webkit_web_view_load_uri(v.widget, url) }
 
 func (v *View) LoadHTML(html, baseURL string) {
@@ -326,7 +340,7 @@ func (v *View) CanGoForward() bool { return webkit_web_view_can_go_forward(v.wid
 
 func (v *View) URL() string { return goString(webkit_web_view_get_uri(v.widget)) }
 
-// Eval runs js; done gets the value as text ("" for undefined) or the error message.
+// Eval runs js and reports its completion value as JSON text ("" for undefined) or the error message.
 func (v *View) Eval(js string, done func(result, err string)) {
 	mu.Lock()
 	nextID++
@@ -349,9 +363,13 @@ func (v *View) Eval(js string, done func(result, err string)) {
 			done("", msg)
 			return
 		}
-		out := ""
+		var out string
 		if jsc_value_is_undefined(val) == 0 {
-			out = takeString(jsc_value_to_string(val))
+			if s := jsc_value_to_json(val, 0); s != 0 {
+				out = takeString(s)
+			} else {
+				out = takeString(jsc_value_to_string(val))
+			}
 		}
 		g_object_unref(val)
 		done(out, "")

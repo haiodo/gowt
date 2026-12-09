@@ -43,8 +43,12 @@ func onMain(f func()) {
 	<-ok
 }
 
+// The pages these tests serve carry the default policy, which runs a script of the same scheme but not an
+// inline one, so a page's own script is a file of the scheme.
 const indexHTML = `<title>first</title><body><a id=l href="app://host/two.html">two</a>
-<script>gowt.postMessage("hello"); gowt.postMessage({a:1})</script>`
+<script src="/index.js"></script>`
+
+const indexJS = `gowt.postMessage("hello"); gowt.postMessage({a:1})`
 
 func TestWebView(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
@@ -70,6 +74,8 @@ func TestWebView(t *testing.T) {
 				switch {
 				case strings.HasSuffix(r.URL, "/index.html"):
 					return &webview.Response{MimeType: "text/html", Body: []byte(indexHTML)}
+				case strings.HasSuffix(r.URL, "/index.js"):
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(indexJS)}
 				case strings.HasSuffix(r.URL, "/two.html"):
 					return &webview.Response{MimeType: "text/html", Body: []byte("<title>second</title>two")}
 				}
@@ -106,7 +112,7 @@ func TestWebView(t *testing.T) {
 					eval("window.__s")
 					eval("1+1")
 					eval("undefined")
-					eval("throw new Error('boom')")
+					eval(throwerScript)
 					eval("document.title")
 				}, func() bool { return len(evals) == 5 }},
 				{func() { wv.Navigate("app://host/two.html") }, func() bool { return len(finished) == 2 }},
@@ -151,8 +157,8 @@ func TestWebView(t *testing.T) {
 			t.Errorf("eval %s = %q, want %q", js, evals[js], r)
 		}
 	}
-	if !strings.HasPrefix(evals["throw new Error('boom')"], "ERR:") {
-		t.Errorf("script error not reported: %q", evals["throw new Error('boom')"])
+	if !strings.HasPrefix(evals[throwerScript], "ERR:") {
+		t.Errorf("script error not reported: %q", evals[throwerScript])
 	}
 	if len(msgs) < 2 || msgs[0] != "hello" || msgs[1] != `{"a":1}` {
 		t.Errorf("messages %q", msgs)
@@ -165,9 +171,14 @@ func TestWebView(t *testing.T) {
 	}
 }
 
-const optHTML = `<title>opt</title><body><script>
-gowt.postMessage("call:" + gowt.call("ping") + "|" + gowt.call({a:1}));
-</script><iframe srcdoc="<script>parent.gowt.postMessage('sub:' + typeof gowt.call)</script>"></iframe>`
+const optHTML = `<title>opt</title><body><script src="/opt.js"></script>
+<iframe srcdoc="<script src='/opt-sub.js'></script>"></iframe>`
+
+// optJS runs in the page and optSubJS in its srcdoc frame, which inherits the page's policy: both are
+// files of the scheme, since an inline script would not run.
+const optJS = `gowt.postMessage("call:" + gowt.call("ping") + "|" + gowt.call({a:1}));`
+
+const optSubJS = `parent.gowt.postMessage("sub:" + typeof gowt.call);`
 
 // The optional features, on a view adopted with NewOn.
 func TestWebViewOptional(t *testing.T) {
@@ -196,11 +207,15 @@ func TestWebViewOptional(t *testing.T) {
 				t.Error("engine lacks policy or call handler")
 			}
 			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
-				body := "<title>x</title>x"
-				if strings.HasSuffix(r.URL, "/opt.html") {
-					body = optHTML
+				switch {
+				case strings.HasSuffix(r.URL, "/opt.js"):
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(optJS)}
+				case strings.HasSuffix(r.URL, "/opt-sub.js"):
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(optSubJS)}
+				case strings.HasSuffix(r.URL, "/opt.html"):
+					return &webview.Response{MimeType: "text/html", Body: []byte(optHTML)}
 				}
-				return &webview.Response{MimeType: "text/html", Body: []byte(body)}
+				return &webview.Response{MimeType: "text/html", Body: []byte("<title>x</title>x")}
 			})
 			wv.OnNavigationFinished = func(u string) { finished = append(finished, u) }
 			wv.OnMessage = func(m string) { msgs = append(msgs, m) }
@@ -401,8 +416,9 @@ func TestWebViewWindows(t *testing.T) {
 	}
 }
 
-const bridgeHTML = `<title>bridge</title><body><script>
-window.__r = [];
+const bridgeHTML = `<title>bridge</title><body><script src="/bridge.js"></script>`
+
+const bridgeJS = `window.__r = [];
 gowt.on("tick", function (d) { window.__r.push("ev:" + JSON.stringify(d)); });
 var off = gowt.on("gone", function () { window.__r.push("gone"); });
 off();
@@ -414,8 +430,7 @@ gowt.invoke("missing", null).then(function () { window.__r.push("missing:ok") },
   function (e) { window.__r.push("missing:" + e.message) });
 gowt.invoke("panic", null).then(function () { window.__r.push("panic:ok") },
   function (e) { window.__r.push("panic:" + e.message) });
-gowt.postMessage("plain");
-</script>`
+gowt.postMessage("plain");`
 
 func TestWebViewBridge(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
@@ -437,8 +452,11 @@ func TestWebViewBridge(t *testing.T) {
 				return
 			}
 			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
-				if strings.HasSuffix(r.URL, "/index.html") {
+				switch {
+				case strings.HasSuffix(r.URL, "/index.html"):
 					return &webview.Response{MimeType: "text/html", Body: []byte(bridgeHTML)}
+				case strings.HasSuffix(r.URL, "/bridge.js"):
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(bridgeJS)}
 				}
 				return nil
 			})
@@ -526,3 +544,180 @@ func TestWebViewBridge(t *testing.T) {
 		t.Errorf("OnMessage saw %q, want only the page's own message", msgs)
 	}
 }
+
+// The app page may call Go and its scheme answers carry the default policy: an inline script is blocked,
+// a script served by the same scheme runs, and the bridge script itself is not affected.
+func TestWebViewSecurity(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var msgs, finished []string
+	evals := map[string]string{}
+	var err error
+	onMain(func() {
+		err = g.Run(func(app *g.App) {
+			w := app.Window("webview-security")
+			var host *g.Panel
+			w.Add(g.Fill(g.Grow(), g.Ref(&host)))
+			wv, e := webview.NewOn(host, webview.Options{})
+			if e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			if e := wv.Handle("echo", func(a json.RawMessage) (any, error) { return string(a), nil }); e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
+				if strings.HasSuffix(r.URL, "/app.js") {
+					return &webview.Response{MimeType: "text/javascript", Body: []byte(appJS)}
+				}
+				return &webview.Response{MimeType: "text/html", Body: []byte(appHTML)}
+			})
+			wv.OnMessage = func(m string) { msgs = append(msgs, m) }
+			wv.OnNavigationFinished = func(u string) {
+				finished = append(finished, u)
+				wv.Eval("typeof window.__inline", func(r string, err error) { evals["inline"] = evalResultText(r, err) })
+				wv.Eval("typeof gowt.invoke", func(r string, err error) { evals["invoke"] = evalResultText(r, err) })
+				// Eval goes through the engine's evaluate call, which the policy does not restrict, so a page
+				// value still comes back without 'unsafe-eval'.
+				wv.Eval("1+1", func(r string, err error) { evals["sum"] = evalResultText(r, err) })
+			}
+			w.SetSize(400, 300)
+			w.Show()
+			wv.Navigate("app://host/app.html")
+			deadline := time.Now().Add(20 * time.Second)
+			var tick func()
+			tick = func() {
+				if (len(msgs) == 1 && len(evals) == 3) || time.Now().After(deadline) {
+					w.Close()
+					return
+				}
+				app.After(20*time.Millisecond, tick)
+			}
+			tick()
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 1 || msgs[0] != "ok:1" {
+		t.Errorf("messages %q, finished %q, evals %v", msgs, finished, evals)
+	}
+	if evals["inline"] != `"undefined"` {
+		t.Errorf("an inline script ran under the policy: typeof window.__inline = %s", evals["inline"])
+	}
+	if evals["invoke"] != `"function"` {
+		t.Errorf("the bridge script did not run: typeof gowt.invoke = %s", evals["invoke"])
+	}
+	if evals["sum"] != "2" {
+		t.Errorf("Eval under the policy = %s, want 2", evals["sum"])
+	}
+}
+
+// runForeignPage loads a page from a local HTTP server in a fresh view and reports the origin and the
+// messages; allow lets that origin call Go, which a foreign page needs.
+func runForeignPage(t *testing.T, allow bool) (origin string, msgs []string) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, foreignHTML)
+	}))
+	defer srv.Close()
+	var finished []string
+	var err error
+	onMain(func() {
+		err = g.Run(func(app *g.App) {
+			w := app.Window("webview-foreign")
+			var host *g.Panel
+			w.Add(g.Fill(g.Grow(), g.Ref(&host)))
+			wv, e := webview.NewOn(host, webview.Options{})
+			if e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			if allow {
+				if e := wv.AllowOrigin(srv.URL); e != nil {
+					t.Error(e)
+					app.Quit()
+					return
+				}
+			}
+			if e := wv.Handle("echo", func(a json.RawMessage) (any, error) { return string(a), nil }); e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			wv.OnMessage = func(m string) { msgs = append(msgs, m) }
+			wv.OnNavigationFinished = func(u string) { finished = append(finished, u) }
+			w.SetSize(400, 300)
+			w.Show()
+			wv.Navigate(srv.URL + "/page.html")
+			deadline := time.Now().Add(20 * time.Second)
+			var tick func()
+			tick = func() {
+				if len(msgs) == 1 || time.Now().After(deadline) {
+					w.Close()
+					return
+				}
+				app.After(20*time.Millisecond, tick)
+			}
+			tick()
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(finished) != 1 {
+		t.Errorf("the foreign page did not load: %q", finished)
+	}
+	return srv.URL, msgs
+}
+
+// A page of a foreign origin cannot call Go; the reply names the origin that was refused.
+func TestWebViewForeignOriginRefused(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	origin, msgs := runForeignPage(t, false)
+	if want := "err:origin " + origin + " is not allowed to call Go"; len(msgs) != 1 || msgs[0] != want {
+		t.Errorf("messages %q, want %q", msgs, want)
+	}
+}
+
+// AllowOrigin lets that page call Go.
+func TestWebViewForeignOriginAllowed(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	_, msgs := runForeignPage(t, true)
+	if len(msgs) != 1 || msgs[0] != "ok:2" {
+		t.Errorf("messages %q, want ok:2", msgs)
+	}
+}
+
+// evalResultText is what an Eval callback made of the value: the JSON text, or the error that took its place.
+func evalResultText(r string, err error) string {
+	if err != nil {
+		return "ERR:" + err.Error()
+	}
+	return r
+}
+
+// throwerScript is a runtime throw in one expression: every engine reports it as a script error, whatever
+// it makes of a script with statements.
+const throwerScript = "(function(){throw new Error('boom')})()"
+
+const appHTML = `<title>app</title><body><script>window.__inline = 1</script>
+<script src="/app.js"></script>`
+
+const appJS = `gowt.invoke("echo", 1).then(function (v) { gowt.postMessage("ok:" + v) },
+  function (e) { gowt.postMessage("err:" + (e && e.message)) });`
+
+// foreignHTML calls Go from a page the app does not serve, so its origin is the server's.
+const foreignHTML = `<title>foreign</title><body><script>
+gowt.invoke("echo", 2).then(function (v) { gowt.postMessage("ok:" + v) },
+  function (e) { gowt.postMessage("err:" + (e && e.message)) });
+</script>`

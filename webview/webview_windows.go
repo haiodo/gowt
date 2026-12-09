@@ -347,7 +347,7 @@ func (e *wv2Engine) hookEvents() {
 	})
 	add(34, e.view, func(_, args uintptr) { // WebMessageReceived
 		m := messageText(str(args, 4))
-		if w.bridgeMessage(m) {
+		if w.bridgeMessage(m, str(args, 3)) { // Source: the URL of the document that sent it
 			return
 		}
 		if w.OnMessage != nil {
@@ -485,7 +485,7 @@ func (e *wv2Engine) serve(args uintptr) {
 	url, method := str(3), str(5)
 	var r *Response
 	if h := e.schemes[schemeOf(url)]; h != nil {
-		r = h(Request{URL: url, Method: method})
+		r = e.w.withPolicy(h(Request{URL: url, Method: method}))
 	}
 	if r == nil {
 		r = &Response{Status: 404}
@@ -589,6 +589,12 @@ func (e *wv2Engine) addScript(js string) {
 	h := newHandler(func(hr, id uintptr) uintptr { return sOK })
 	vcall(e.view, 27, addr(&u[0]), h.ptr())
 	release(h.ptr())
+}
+
+// addScriptTopFrame runs js in the top frame only; WebView2 has no main-frame-only injection, so the
+// script guards itself, and the origin of the sender, which bridgeMessage checks, stays authoritative.
+func (e *wv2Engine) addScriptTopFrame(js string) {
+	e.addScript("if(window.top===window){" + js + "}")
 }
 
 func (e *wv2Engine) handleScheme(scheme string, h SchemeHandler) error {

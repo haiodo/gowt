@@ -74,6 +74,34 @@ A larger program is `cmd/webviewdemo` (a Tree beside a view, pages from `embed.F
 
 `examples/hybrid` is a hybrid application from end to end. The native SWT `Tree` on the left lists the documents, and picking a leaf sends the document to the page with `Emit("doc", ...)`. The page's Save button calls `Handle("save", ...)`, which retitles the window and rebuilds the Recent branch of the tree, and a second call, `Handle("recent", ...)`, returns that list to the page. The page comes from `embed.FS` over `app://` through `HandleScheme`; neither direction needs `Eval`.
 
+### Page types
+
+`tooling/gowttypes` writes the page's TypeScript declarations from the typed registrations of the app's package: one `interface` per type a `webview.Handle[T, R]` call uses, `GowtCommands`, an `invoke` overload per command, `window.gowt` and `declare global`. It is a module of its own, like `tooling/gowtdev`, so `go run` runs it from its own directory; `-dir` is the package and `-out` the file beside the page's script:
+
+```sh
+cd tooling/gowttypes
+go run . -dir ../../examples/hybrid -out ../../examples/hybrid/page/gowt.d.ts
+```
+
+`examples/hybrid/page/gowt.d.ts` is that output, and `app.js` names it with `/// <reference path="./gowt.d.ts" />`, so an editor checks `window.gowt.invoke("save", {id})` against `saveRequest` and reads the reply as `saveReply`:
+
+```ts
+export interface Gowt {
+  invoke(name: "recent"): Promise<Array<string>>;
+  invoke(name: "save", args: SaveRequest): Promise<SaveReply>;
+  invoke(name: string, args?: unknown): Promise<unknown>;
+  on(name: string, handler: (data: unknown) => void): () => void;
+  postMessage(text: string): void;
+}
+```
+
+- The types map as `string`, `number` and `boolean`, a slice or an array as `Array<T>`, a map with a string key as `Record<string, T>`, a struct as an interface of its own name (the first letter uppercased), and a pointer as its value. `json.RawMessage` is `unknown`, `time.Time` is `string` and `time.Duration` is `number`. A command whose `T` is `struct{}` takes no arguments: the overload is `invoke(name: "recent")` and the map holds `undefined` for the arguments.
+- A field's key is its name without a `json` tag, its tag name with one, `,omitempty` is not part of the name and `json:"-"` keeps the field out; an unexported field is not in the JSON at all.
+- Anything else - an interface such as `any`, an anonymous struct with fields, a named type that is not a struct, a map with a key that is not a string, `[]byte` (which JSON writes as base64 text, not as a list of numbers), an embedded field - is `unknown`, and the generator names the type and the command on stderr. A command name that is not a string literal, which is what a helper that forwards its own name parameter looks like, is skipped with a warning.
+- The interfaces and the commands are sorted by name, so a rerun writes the same file; a package without a typed registration is an error, and no file is written then.
+
+The generator reads one package: a registration in an imported package of the app is not found. The declarations describe the JSON shape of the values only, so a custom marshaler, a `json` option such as `string`, and whether a field is a pointer or omits its empty value do not show; an integer above 2^53 loses precision in a `number`, as it does in the page. The file is for the editor and the page's author, not for the browser: `examples/hybrid` embeds only `page/index.html` and `page/app.js`, so `gowt.d.ts` is not served.
+
 ### Page security
 
 - Only the page the app serves may call Go. The pages of the schemes `HandleScheme` serves are allowed; any other page needs `wv.AllowOrigin("https://example.com")`, which takes an origin (a URL with a path or a query is refused), must run before the first load, and keeps the answer of a refused call as a rejected promise whose message names the origin. An `app://` page and an `https://` page are therefore both one call away, and neither needs a policy of its own.

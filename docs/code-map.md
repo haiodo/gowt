@@ -217,7 +217,7 @@ Packages: `webview`.
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
 | WebView facade API, navigation, scripts, inspector, named calls | `webview/webview.go`, `webview/bridge.go`, `webview/optional.go` | `webview/webview_{darwin,linux,windows}.go` | `webview/webview_gui_test.go`, `webview/bridge_test.go`, `webview/inspector_test.go` | `cmd/webviewdemo`, `cmd/minibrowser`, `examples/hybrid` |
-| Hybrid app example: a native Tree drives the page, the page calls back | - | - | - | `examples/hybrid`; [webview-browser.md](webview-browser.md#hybrid-app) |
+| Hybrid app example: a native Tree drives the page, the page calls back | - | - | - | `examples/hybrid`, its page types in `examples/hybrid/page/gowt.d.ts`; [webview-browser.md](webview-browser.md#hybrid-app) |
 | WKWebView bridge (macOS) | `webview/webview_darwin.go` | darwin | `webview/export_darwin_test.go` | [webview-browser.md](webview-browser.md) |
 | WebView2 bridge (Windows) | `webview/wv2_*.go` | windows | `webview/webview_windows_test.go`, `webview/wv2_util_test.go`, `webview/export_windows_test.go` | [webview-browser.md](webview-browser.md) |
 | WebKitGTK bridge (Linux) | `webview/webview_linux.go`, `webview/cookies_linux.go` | linux | `make test-webview-linux` (GUI tests in the Linux stand) | [webview-browser.md](webview-browser.md) |
@@ -260,6 +260,7 @@ Packages: `qa`, `qa/client`, `qa/qatest`, `internal/qatree`, `internal/qaview`.
 | On-screen QA overlay | `internal/qaview/qaview.go` | - | `look/focus_qa_gui_test.go`, `look/toolbar_qa_gui_test.go` | [qa.md](qa.md) |
 | MCP bridge for an agent | `tooling/gowtmcp/` | - | `tooling/gowtmcp/tools_test.go`, `tooling/gowtmcp/record_test.go` | [qa.md](qa.md) |
 | Development mode: watch, snapshot, rebuild, restart in place | `tooling/gowtdev/` | - | `tooling/gowtdev/watch_test.go`, `tooling/gowtdev/build_test.go`, `tooling/gowtdev/budget_test.go` | `examples/livereload`; [live-reload.md](live-reload.md), [qa.md](qa.md) |
+| Page types from the typed commands | `tooling/gowttypes/` | - | `tooling/gowttypes/generate_test.go` | `examples/hybrid/page/gowt.d.ts`; [webview-browser.md](webview-browser.md#page-types) |
 
 ## Tests
 

@@ -1,3 +1,4 @@
+/// <reference path="./gowt.d.ts" />
 (function () {
   var title = document.getElementById("title");
   var article = document.getElementById("doc");

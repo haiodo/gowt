@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New: `webview.Handle` registers a named `window.gowt.invoke` call in the page and `webview.Emit` delivers named events to `window.gowt.on` subscribers, so the page and Go talk through more than one `postMessage` channel; handlers run on the UI thread and a panic becomes a rejected promise.
 - Changed: the `go` line of `go.mod` asks for Go 1.27.4, not 1.27: the patches below it miss the `net/http` and `crypto/x509` security fixes, so `make vuln` reports them on the standard library. `actions/setup-go` now installs exactly that patch instead of the latest one of the line.
 - Changed: `GOWT_SNAP` only works in a `-tags gowtsnap` build, so a released app never writes a PNG and quits. The screenshot tools in `tooling/` pass the tag.
 - Fixed: `golang.org/x/net` moves from a 2021 pseudo-version to `v0.63.0`, which clears two advisories the old version carried. `golang.org/x/sys v0.50.0` and `golang.org/x/text v0.44.0` come with it.

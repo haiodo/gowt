@@ -174,7 +174,7 @@ func (e *wv2Engine) controllerReady(hr, ctl uintptr) {
 	}
 	e.view = *out
 	if vcall(e.view, 3, addr(out)) == sOK { // get_Settings
-		vcall(*out, 8, 0)                      // put_AreDefaultScriptDialogsEnabled: ScriptDialogOpening fires only without them
+		vcall(*out, 8, 0)                        // put_AreDefaultScriptDialogsEnabled: ScriptDialogOpening fires only without them
 		vcall(*out, 12, b2u(e.opts.Inspectable)) // put_AreDevToolsEnabled
 		release(*out)
 	}
@@ -346,8 +346,12 @@ func (e *wv2Engine) hookEvents() {
 		}
 	})
 	add(34, e.view, func(_, args uintptr) { // WebMessageReceived
+		m := messageText(str(args, 4))
+		if w.bridgeMessage(m) {
+			return
+		}
 		if w.OnMessage != nil {
-			w.OnMessage(messageText(str(args, 4)))
+			w.OnMessage(m)
 		}
 	})
 	add(55, e.view, func(_, args uintptr) { e.serve(args) }) // WebResourceRequested
@@ -594,6 +598,8 @@ func (e *wv2Engine) handleScheme(scheme string, h SchemeHandler) error {
 	e.schemes[strings.ToLower(scheme)] = h
 	return nil
 }
+
+func (e *wv2Engine) pageStarted() bool { return e.view != 0 }
 
 func (e *wv2Engine) goBack()    { e.nav(40) }
 func (e *wv2Engine) goForward() { e.nav(41) }

@@ -44,6 +44,29 @@ wv.Navigate("app://localhost/")
 - Everything runs on the UI thread, and callbacks run there too.
 - `Options{Inspectable: true}` lets Safari's Web Inspector attach (macOS 13.3+).
 
+### Named calls and events
+
+```go
+wv.Handle("save", func(args json.RawMessage) (any, error) {
+	var doc struct{ Name string `json:"name"` }
+	if err := json.Unmarshal(args, &doc); err != nil {
+		return nil, err
+	}
+	return map[string]bool{"saved": true}, nil
+})
+wv.OnNavigationFinished = func(string) { wv.Emit("tick", map[string]int{"n": 1}) }
+wv.Navigate("app://localhost/")
+```
+
+```js
+const saved = await window.gowt.invoke("save", {name: "a.txt"}); // the handler's result
+const off = window.gowt.on("tick", d => console.log(d.n));       // returns an unsubscribe function
+```
+
+- `Handle` registers before the first load, like `HandleScheme`; a repeated name or a late registration is an error. The handler runs on the UI thread, and its error, a panic, an unknown name or arguments that are not JSON reject the promise with `{message}`.
+- `Emit` reaches the subscribers of the page on screen. There is no queue, so a subscriber hears only what was emitted after it subscribed.
+- `window.gowt.postMessage` and `OnMessage` keep working for plain page messages.
+
 A larger program is `cmd/webviewdemo` (a Tree beside a view, pages from `embed.FS`) and `cmd/minibrowser` (tabs of views).
 
 ## Browser

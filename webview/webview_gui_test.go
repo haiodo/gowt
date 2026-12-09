@@ -3,6 +3,8 @@
 package webview_test
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -396,5 +398,131 @@ func TestWebViewWindows(t *testing.T) {
 	}
 	if !strings.HasSuffix(childURL, "/child") || !shown || childTitle != "child" || !closed {
 		t.Errorf("window url=%q shown=%v title=%q closed=%v features=%+v", childURL, shown, childTitle, closed, features)
+	}
+}
+
+const bridgeHTML = `<title>bridge</title><body><script>
+window.__r = [];
+gowt.on("tick", function (d) { window.__r.push("ev:" + JSON.stringify(d)); });
+var off = gowt.on("gone", function () { window.__r.push("gone"); });
+off();
+gowt.invoke("echo", {a: 1}).then(function (v) { window.__r.push("echo:" + v.args) },
+  function (e) { window.__r.push("echo:" + e.message) });
+gowt.invoke("fail", null).then(function () { window.__r.push("fail:ok") },
+  function (e) { window.__r.push("fail:" + e.message) });
+gowt.invoke("missing", null).then(function () { window.__r.push("missing:ok") },
+  function (e) { window.__r.push("missing:" + e.message) });
+gowt.invoke("panic", null).then(function () { window.__r.push("panic:ok") },
+  function (e) { window.__r.push("panic:" + e.message) });
+gowt.postMessage("plain");
+</script>`
+
+func TestWebViewBridge(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var joined string
+	var msgs []string
+	var finished int
+	var lateErr, err error
+	onMain(func() {
+		err = g.Run(func(app *g.App) {
+			w := app.Window("webview-bridge")
+			var host *g.Panel
+			w.Add(g.Fill(g.Grow(), g.Ref(&host)))
+			wv, e := webview.New(host, webview.Options{})
+			if e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
+				if strings.HasSuffix(r.URL, "/index.html") {
+					return &webview.Response{MimeType: "text/html", Body: []byte(bridgeHTML)}
+				}
+				return nil
+			})
+			echo := func(a json.RawMessage) (any, error) { return map[string]string{"args": string(a)}, nil }
+			if e := wv.Handle("echo", echo); e != nil {
+				t.Errorf("Handle: %v", e)
+			}
+			if e := wv.Handle("echo", echo); e == nil {
+				t.Error("a duplicate name was accepted")
+			}
+			wv.Handle("fail", func(json.RawMessage) (any, error) { return nil, errors.New("boom") })
+			wv.Handle("panic", func(json.RawMessage) (any, error) { panic("boom") })
+			wv.OnMessage = func(m string) { msgs = append(msgs, m) }
+			wv.OnNavigationFinished = func(string) { finished++ }
+			w.SetSize(400, 300)
+			w.Show()
+
+			read := func() {
+				wv.Eval(`window.__r.join("|")`, func(r string, e error) {
+					var s string
+					if e == nil && json.Unmarshal([]byte(r), &s) == nil {
+						joined = s
+					}
+				})
+			}
+			settled := func(markers ...string) bool {
+				for _, w := range markers {
+					if !strings.Contains(joined, w) {
+						return false
+					}
+				}
+				return true
+			}
+			steps := []struct {
+				run  func()
+				done func() bool
+			}{
+				{func() { wv.Navigate("app://host/index.html") }, func() bool { return finished == 1 }},
+				{func() {}, func() bool {
+					read()
+					return settled(`echo:{"a":1}`, "fail:boom", "missing:no handler named missing", "panic:panic: boom")
+				}},
+				{func() { wv.Emit("tick", map[string]int{"n": 1}) }, func() bool {
+					read()
+					return settled(`ev:{"n":1}`)
+				}},
+				{func() { lateErr = wv.Handle("late", echo) }, func() bool { return true }},
+			}
+			i, deadline := 0, time.Now().Add(30*time.Second)
+			var tick func()
+			tick = func() {
+				if i < len(steps) && steps[i].run != nil {
+					steps[i].run()
+					steps[i].run = nil
+				}
+				if i < len(steps) && steps[i].done() {
+					i++
+					if i < len(steps) {
+						steps[i].run()
+						steps[i].run = nil
+					}
+				}
+				if i == len(steps) || time.Now().After(deadline) {
+					if i < len(steps) {
+						t.Errorf("stuck at step %d: joined=%q", i, joined)
+					}
+					w.Close()
+					return
+				}
+				app.After(20*time.Millisecond, tick)
+			}
+			tick()
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lateErr == nil {
+		t.Error("Handle after the first load was accepted")
+	}
+	if strings.Contains(joined, "gone") || !strings.Contains(joined, `ev:{"n":1}`) {
+		t.Errorf("events: %q", joined)
+	}
+	if len(msgs) != 1 || msgs[0] != "plain" {
+		t.Errorf("OnMessage saw %q, want only the page's own message", msgs)
 	}
 }

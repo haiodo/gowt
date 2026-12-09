@@ -1,5 +1,5 @@
 // Package webview embeds the system web view (WKWebView on macOS, WebView2 on Windows, WebKitGTK 4.1 on Linux) in an SWT Composite and bridges
-// it to Go: custom URL schemes served from Go, page-to-Go messages, async script evaluation.
+// it to Go: custom URL schemes served from Go, named calls and events, page-to-Go messages, async script evaluation.
 // Everything must be called on the SWT UI thread; callbacks run there too.
 package webview
 
@@ -42,6 +42,9 @@ type WebView struct {
 	OnTitleChanged       func(title string)
 
 	e engine
+
+	bridge   bridge
+	disposed bool
 }
 
 type engine interface {
@@ -55,6 +58,8 @@ type engine interface {
 	reload()
 	url() string
 	handleScheme(scheme string, h SchemeHandler) error
+	// pageStarted reports whether the native view exists, which ends Handle and HandleScheme.
+	pageStarted() bool
 	dispose()
 }
 
@@ -71,6 +76,7 @@ func New(parent Container, opts Options) (*WebView, error) {
 		return nil, err
 	}
 	w.e = e
+	e.addScript(bridgeScript)
 	shot.WebViewCreated()
 	return w, nil
 }
@@ -124,6 +130,9 @@ func (w *WebView) Reload()    { w.e.reload() }
 // URL is the current page's URL ("" before the first load).
 func (w *WebView) URL() string { return w.e.url() }
 
-func (w *WebView) Dispose() { w.e.dispose() }
+func (w *WebView) Dispose() {
+	w.disposed = true
+	w.e.dispose()
+}
 
 var errNotImplemented = errors.New("webview: not implemented on this OS")

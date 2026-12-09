@@ -94,6 +94,9 @@ func (e *wkEngine) start() *webkit.View {
 	}
 	w := e.w
 	v.Message = func(m string) {
+		if w.bridgeMessage(m) {
+			return
+		}
 		if w.OnMessage != nil {
 			w.OnMessage(m)
 		}
@@ -203,6 +206,8 @@ func (e *wkEngine) handleScheme(scheme string, h SchemeHandler) error {
 	e.schemes[scheme] = h
 	return nil
 }
+
+func (e *wkEngine) pageStarted() bool { return e.v != nil }
 
 func (e *wkEngine) release() {
 	if e.v != nil {

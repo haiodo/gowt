@@ -97,6 +97,10 @@ public class Manual {
 			reg(q, "jrt.List", JRT_IMPORT, false);
 		}
 		reg("java.util.Iterator", "jrt.Iterator", JRT_IMPORT, false);
+		// Queue and Enumeration are the legacy spellings of the two above: jrt.List already polls,
+		// jrt.Iterator already walks (ResourceBundle.getKeys' Enumeration).
+		reg("java.util.Queue", "jrt.List", JRT_IMPORT, false);
+		reg("java.util.Enumeration", "jrt.Iterator", JRT_IMPORT, false);
 		reg("java.util.TreeSet", "jrt.TreeSet", JRT_IMPORT, false);
 		reg("java.util.SortedSet", "jrt.TreeSet", JRT_IMPORT, false);
 		reg("java.util.stream.Collector", "jrt.Collector", JRT_IMPORT, false);
@@ -201,9 +205,17 @@ public class Manual {
 		}
 		for (String n : new String[]{"IStatus", "IProgressMonitor", "ISafeRunnable"}) reg("org.eclipse.core.runtime." + n, "jrt." + n, JRT_IMPORT, true);
 		reg("java.lang.NoSuchMethodException", "jrt.NoSuchMethodException", JRT_IMPORT, false);
+		// jface/util_policy_manual.go: Policy's logging entry points, the only ones the resource
+		// registries reach (Policy.getLog() needs an ILog the port has no stand-in for).
+		reg("org.eclipse.jface.util.Policy", "Policy", null, false);
 		// jface/dialogs_manual.go: the statics layout needs of these slice-B classes.
 		reg("org.eclipse.jface.dialogs.Dialog", "Dialog", null, false);
-		reg("org.eclipse.jface.resource.JFaceResources", "JFaceResources", null, false);
+		// jface/resource_manual.go: the listener base of the resource registries, from the
+		// org.eclipse.core.commands bundle (modeled but not emitted, see tooling/port.sh).
+		reg("org.eclipse.core.commands.common.EventManager", "EventManager", null, false);
+		// jface/resource_manual.go: LazyResourceManager's LinkedHashMap in access order (an LRU
+		// that destroys what it evicts), hand-written over jrt.Map + jrt.List.
+		reg("org.eclipse.jface.resource.LazyResourceManager.LruMap", "LazyResourceManager_LruMap", null, false);
 		reg("java.util.concurrent.TimeUnit", "jrt.TimeUnit", JRT_IMPORT, true);
 		reg("java.util.Properties", "jrt.Map", JRT_IMPORT, false);
 		// Device (gtk) reads its CSS through these; one Go Reader serves all three reader classes (jrt/jdkio.go).
@@ -337,6 +349,12 @@ public class Manual {
 	private static final Set<String> SKIP_METHOD_NAMES = Set.of(
 			// jface: BrowserFactory is not translated (swt Browser is not ported).
 			"org.eclipse.jface.widgets.WidgetFactory#browser",
+			// jface resource registries (jface/resource_manual.go): the seams that need a class loader,
+			// an OSGi bundle or an ILog have no Go stand-in.
+			"org.eclipse.jface.resource.ImageDescriptor#createFromFile",
+			"org.eclipse.jface.resource.ResourceManager#createImageWithDefault",
+			"org.eclipse.jface.resource.JFaceResources#initializeDefaultImages",
+			"org.eclipse.jface.resource.JFaceResources#declareImage",
 			COCOA_PKG + "OS#registerSelector", COCOA_PKG + "OS#getSelector",
 			// Takes a Display and Colors: a PI package cannot reference swt (dark-theme tweaks, not ported).
 			"org.eclipse.swt.internal.win32.OS#setTheme",
@@ -410,7 +428,7 @@ public class Manual {
 	/** Whether qualifiedTypeName may serve as an embedded Go base for a translated subclass. */
 	public static boolean isManualSuper(String qualifiedTypeName) {
 		return qualifiedTypeName.equals(JAVA_RUNTIME_EXCEPTION) || qualifiedTypeName.equals(JAVA_ERROR)
-				|| qualifiedTypeName.equals(JAVA_EVENT_OBJECT);
+				|| qualifiedTypeName.equals(JAVA_EVENT_OBJECT) || qualifiedTypeName.equals("org.eclipse.core.commands.common.EventManager");
 	}
 
 	// Manual superclass of a manual widget stub (Emitter.upcastObject climbs it). Empty since

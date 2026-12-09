@@ -59,6 +59,12 @@ final class LoopEmitter {
 		return emitter.expr(e);
 	}
 
+	// A conversion's type must be parenthesized when it is not a plain (qualified) identifier:
+	// `*T(x)` parses as a dereference of `T(x)`, so a reference type needs `(*T)(x)`.
+	private static String conversionType(String goType) {
+		return goType.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*") ? goType : "(" + goType + ")";
+	}
+
 	String emitFor(ForStatement fs, int indent) {
 		StringBuilder b = new StringBuilder();
 		List<?> inits = fs.initializers();
@@ -74,7 +80,7 @@ final class LoopEmitter {
 				String goType = dev.gowt.j2go.GoTypes.map(vde.getType().resolveBinding(), emitter);
 				// Short var decl always infers from the RHS; force the Go type explicitly so an
 				// untyped literal (`int i = 0`) doesn't silently default to plain int.
-				initText = emitter.sanitizeIdent(f.getName().getIdentifier()) + " := " + goType + "(" + emitter.expr(f.getInitializer()) + ")";
+				initText = emitter.sanitizeIdent(f.getName().getIdentifier()) + " := " + conversionType(goType) + "(" + emitter.expr(f.getInitializer()) + ")";
 			} else {
 				initText = exprAsSimpleStmt((Expression) inits.get(0));
 			}

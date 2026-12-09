@@ -12,6 +12,7 @@ import (
 func CollectionsUnmodifiableList(l *List) *List { return l }
 func CollectionsSynchronizedList(l *List) *List { return l }
 func CollectionsSynchronizedSet(l *List) *List  { return l }
+func CollectionsUnmodifiableSet(l *List) *List  { return l }
 
 // CollectionsSort is Collections.sort(list) for strings and numbers, or with a comparator func(a, b T) int32.
 func CollectionsSort(l *List, comparator ...any) {
@@ -77,6 +78,10 @@ func (u *URI) GetScheme() string {
 	return u.s[:i]
 }
 
+// ToURL is URI.toURL() with java.net.URL unmodeled: the URI itself keeps the location, and the
+// image factories read a file: URI or a plain path.
+func (u *URI) ToURL() *URI { return u }
+
 func (u *URI) ToString() string { return u.s }
 func (u *URI) String() string   { return u.s }
 
@@ -84,6 +89,23 @@ func (u *URI) String() string   { return u.s }
 func DoubleEquals(a float64, b any) bool {
 	f, ok := b.(float64)
 	return ok && (f == a || (f != f && a != a))
+}
+
+// NumberFloat32 and NumberLong are Number.floatValue() and Number.longValue().
+func NumberFloat32(n any) float32 { return float32(NumberDouble(n)) }
+
+func NumberLong(n any) int64 {
+	switch x := n.(type) {
+	case int64:
+		return x
+	case int32:
+		return int64(x)
+	case float64:
+		return int64(x)
+	case float32:
+		return int64(x)
+	}
+	panic(NewIllegalArgumentException("not a Number"))
 }
 
 // NumberDouble is Number.doubleValue() on a boxed number of whatever kind the value came as.

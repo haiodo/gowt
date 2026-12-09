@@ -4,6 +4,8 @@ package org.eclipse.core.runtime;
 public class Status implements IStatus {
 	public Status(int severity, String pluginId, String message) {}
 	public Status(int severity, String pluginId, String message, Throwable exception) {}
+	public static IStatus warning(String message) { return null; }
+	public static IStatus warning(String message, Throwable exception) { return null; }
 	public int getSeverity() { return 0; }
 	public String getMessage() { return null; }
 	public String getPlugin() { return null; }

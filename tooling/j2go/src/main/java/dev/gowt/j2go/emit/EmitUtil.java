@@ -154,6 +154,8 @@ final class EmitUtil {
 			@Override
 			public boolean visit(SimpleName n) {
 				if (n == f.getName() || !vb.isEqualTo(n.resolveBinding())) return false;
+				// Assertions are dropped (StatementEmitter), so a read inside one does not keep the local alive.
+				if (insideAssert(n)) return false;
 				boolean assigned = n.getParent() instanceof Assignment a && a.getLeftHandSide() == n
 						&& a.getOperator() == Assignment.Operator.ASSIGN;
 				read[0] |= !assigned;
@@ -161,6 +163,14 @@ final class EmitUtil {
 			}
 		});
 		return !read[0];
+	}
+
+	/** Whether n sits inside a Java assert, which emits nothing. */
+	static boolean insideAssert(ASTNode n) {
+		for (ASTNode p = n.getParent(); p != null; p = p.getParent()) {
+			if (p instanceof AssertStatement) return true;
+		}
+		return false;
 	}
 
 	/** func init() running each deferred static initializer under its own recover(). */

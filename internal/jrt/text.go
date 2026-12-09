@@ -19,9 +19,23 @@ type ResourceBundle struct {
 }
 
 // MissingResourceException is java.util.MissingResourceException.
-type MissingResourceException struct{ Key string }
+type MissingResourceException struct {
+	Message   string
+	ClassName string
+	Key       string
+}
 
-func (e *MissingResourceException) Error() string { return "MissingResourceException: " + e.Key }
+// NewMissingResourceException is new MissingResourceException(message, className, key).
+func NewMissingResourceException(message, className, key string) *MissingResourceException {
+	return &MissingResourceException{Message: message, ClassName: className, Key: key}
+}
+
+func (e *MissingResourceException) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	return "MissingResourceException: " + e.Key
+}
 
 // NumberFormatException is java.lang.NumberFormatException.
 type NumberFormatException struct{ Input string }
@@ -36,7 +50,8 @@ type MessageFormat struct{}
 // Read on first GetString: a package var initializer may run before the embedding package registers its FS.
 func ResourceBundleGetBundle(name string) *ResourceBundle { return &ResourceBundle{name: name} }
 
-func (b *ResourceBundle) GetString(key string) string {
+// load reads the bundle's properties on first use and returns them.
+func (b *ResourceBundle) load() map[string]string {
 	if b.values == nil {
 		data, ok := readResource(b.name + ".properties")
 		if !ok {
@@ -44,7 +59,20 @@ func (b *ResourceBundle) GetString(key string) string {
 		}
 		b.values = parseProperties(data)
 	}
-	v, ok := b.values[key]
+	return b.values
+}
+
+// GetKeys is ResourceBundle.getKeys(): an Enumeration over a snapshot of the bundle's keys.
+func (b *ResourceBundle) GetKeys() *Iterator {
+	keys := &List{}
+	for k := range b.load() {
+		keys.Add(k)
+	}
+	return keys.Iterator()
+}
+
+func (b *ResourceBundle) GetString(key string) string {
+	v, ok := b.load()[key]
 	if !ok {
 		panic(&MissingResourceException{Key: key})
 	}

@@ -26,7 +26,8 @@ type Map struct {
 	buckets map[any][]mapEntry
 }
 
-func NewMap() *Map { return &Map{buckets: map[any][]mapEntry{}} }
+// NewMap is new HashMap(capacity): the Java capacity is a sizing hint that Go's map has no use for.
+func NewMap(args ...any) *Map { return &Map{buckets: map[any][]mapEntry{}} }
 
 func bucketKey(k any) any {
 	if h, ok := k.(hasher); ok {

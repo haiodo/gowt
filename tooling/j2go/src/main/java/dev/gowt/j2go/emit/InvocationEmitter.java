@@ -131,8 +131,9 @@ final class InvocationEmitter {
 			return usingArgs(emitter.panicClosure(mi, "unresolved call " + mb.getName() + hint), uses);
 		}
 
-		// ClassEmitter skips generic methods (Display.syncCall), so a call to one has no Go target.
-		if (mb.getMethodDeclaration().getTypeParameters().length > 0 && !Modifier.isStatic(mb.getModifiers()) && dev.gowt.j2go.GoTypes.platform != dev.gowt.j2go.Platform.WIN32) {
+		// ClassEmitter skips generic methods (Display.syncCall) unless the round emits them erased.
+		if (mb.getMethodDeclaration().getTypeParameters().length > 0 && !Modifier.isStatic(mb.getModifiers())
+				&& !emitter.emitsErasedGenerics(declaring)) {
 			emitter.unsupported.add("MethodInvocation: generic method " + qualified + "." + mb.getName() + " not translated");
 			List<String> uses = new ArrayList<>(args);
 			if (mi.getExpression() != null && !Modifier.isStatic(mb.getModifiers())) uses.add(0, emitter.expr(mi.getExpression()));
@@ -183,8 +184,11 @@ final class InvocationEmitter {
 					emitter.prelude.add(tmp + " := " + callText);
 					String helper = emitter.ensureCascadeHelper(rootCi, target);
 					String tmp2 = "t" + (++emitter.tempCounter);
-					// tmp's own Go type is target (the covariant return type), not rootCi's package.
-					emitter.prelude.add(tmp2 + ", _ := " + helper + "(" + tmp + emitter.implAccess(target.root) + ")");
+					// tmp's own Go type is target (the covariant return type), not rootCi's package - except
+					// when the call was emitted at its declared type variable, erased to `any`: then there is
+					// no impl to climb and the helper takes the value as it is.
+					boolean erasedToAny = GoTypes.map(declared, emitter).equals("any");
+					emitter.prelude.add(tmp2 + ", _ := " + helper + "(" + tmp + (erasedToAny ? "" : emitter.implAccess(target.root)) + ")");
 					return tmp2;
 				}
 			}

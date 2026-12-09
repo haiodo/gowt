@@ -18,8 +18,13 @@ type RuntimeException struct {
 	Cause   error
 }
 
-func NewRuntimeException(message string) RuntimeException {
-	return RuntimeException{Message: message}
+// NewRuntimeException is new RuntimeException(message) or new RuntimeException(message, cause).
+func NewRuntimeException(message string, cause ...error) RuntimeException {
+	e := RuntimeException{Message: message}
+	if len(cause) > 0 {
+		e.Cause = cause[0]
+	}
+	return e
 }
 
 func (e *RuntimeException) Error() string      { return e.Message }

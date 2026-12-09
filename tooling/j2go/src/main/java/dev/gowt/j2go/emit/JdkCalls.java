@@ -110,6 +110,12 @@ final class JdkCalls {
 			case "java.lang.Number#doubleValue":
 				emitter.fileImports.add(JRT);
 				return "jrt.NumberDouble(" + recv(mi) + ")";
+			case "java.lang.Number#floatValue", "java.lang.Float#floatValue":
+				emitter.fileImports.add(JRT);
+				return "jrt.NumberFloat32(" + recv(mi) + ")";
+			case "java.lang.Number#longValue", "java.lang.Long#longValue":
+				emitter.fileImports.add(JRT);
+				return "jrt.NumberLong(" + recv(mi) + ")";
 			case "java.lang.Long#toString":
 				if (mi.arguments().size() != 1) return null;
 				emitter.fileImports.add("strconv");
@@ -261,6 +267,14 @@ final class JdkCalls {
 			case "java.lang.Integer#parseInt":
 				emitter.fileImports.add(JRT);
 				return mi.arguments().size() == 1 ? "jrt.ParseInt(" + arg(mi, 0) + ")" : "jrt.ParseIntRadix(" + arg(mi, 0) + ", " + arg(mi, 1) + ")";
+			case "java.lang.Long#parseLong":
+				if (mi.arguments().size() != 1) return null;
+				emitter.fileImports.add(JRT);
+				return "jrt.ParseLong(" + arg(mi, 0) + ")";
+			// System.identityHashCode: the pointer, like Object.hashCode on an array (ArrayFontDescriptor).
+			case "java.lang.System#identityHashCode":
+				emitter.fileImports.add(JRT);
+				return "jrt.IdentityHashCode(" + arg(mi, 0) + ")";
 			case "java.lang.Integer#toString", "java.lang.Boolean#toString":
 				if (mi.arguments().size() != 1 || mi.getExpression() == null) return null;
 				emitter.fileImports.add("fmt");

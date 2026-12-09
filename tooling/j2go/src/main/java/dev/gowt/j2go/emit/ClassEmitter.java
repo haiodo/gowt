@@ -186,15 +186,19 @@ final class ClassEmitter {
 		for (Object o : td.bodyDeclarations()) {
 			if (o instanceof MethodDeclaration md && !md.isConstructor() && !Modifier.isStatic(md.getModifiers())) {
 				if (Manual.manualMethod(Names.erasureKey(md.resolveBinding())) != null) continue;
+				// Same skip list serves the static methods below: an instance method whose body needs
+				// a facility with no Go stand-in is hand-written on the Go type instead.
+				if (Manual.isSkippedMethod(ci.binding.getErasure().getQualifiedName(), md.getName().getIdentifier())) continue;
 				// Abstract method (no body, e.g. Layout.computeSize): at most its exported wrapper -
 				// only a concrete override further down has a real body.
 				if (md.getBody() == null) {
 					emitDispatchWrapper(md, ci, out);
 					continue;
 				}
-				// A generic method (e.g. getTypedListeners<L>) has no Go equivalent for its own
-				// signature (no generics, no Stream) - skipped entirely rather than emitted broken.
-				if (!md.typeParameters().isEmpty() && dev.gowt.j2go.GoTypes.platform != dev.gowt.j2go.Platform.WIN32) {
+				// A generic method (getTypedListeners<L>) is skipped unless the round emits it erased:
+				// its signature erases to Go types and its body must then compile with every type
+				// variable as any - the JFace resource managers have no other spelling.
+				if (!md.typeParameters().isEmpty() && !emitter.emitsErasedGenerics(ci.binding)) {
 					emitter.unsupported.add("MethodDeclaration: generic method " + ci.binaryName + "." + md.getName() + " skipped");
 					continue;
 				}

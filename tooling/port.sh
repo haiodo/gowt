@@ -871,12 +871,19 @@ if [ "$PLATFORM" = cocoa ]; then
 	UI_REPO="${UI_REPO:-/Users/haiodo/Develop/repos/eclipse.platform.ui}"
 	JF_SRC="$UI_REPO/bundles/org.eclipse.jface/src"
 	JF=org/eclipse/jface
-	JF_FILES=($(cd "$JF_SRC" && ls $JF/layout/*.java $JF/widgets/*.java | grep -v BrowserFactory.java))
-	JF_FILES+=($JF/util/Geometry.java $JF/util/Util.java $JF/viewers/ColumnLayoutData.java $JF/viewers/ColumnPixelData.java
-		$JF/viewers/ColumnWeightData.java $JF/dialogs/IDialogConstants.java)
+	# org.eclipse.jface.resource: the color/font/image registries and their descriptors, plus the
+	# util/preference classes they use. The URL and bundle-locating descriptors need a class loader,
+	# java.net.URL and the SWT image internals, and LazyResourceManager extends an access-ordered
+	# LinkedHashMap; both are modeled but not emitted (reference-only below).
+	RES=$JF/resource
+	JF_RESOURCE_FILES=($(cd "$JF_SRC" && ls $RES/*.java | grep -v -e /CompositeImageDescriptor.java -e /DeferredImageDescriptor.java \
+		-e /LazyResourceManager.java -e /ResourceLocator.java -e /URLImageDescriptor.java))
+	JF_FILES+=("${JF_RESOURCE_FILES[@]}")
+	JF_REF_FILES=($RES/DeferredImageDescriptor.java $RES/LazyResourceManager.java $RES/URLImageDescriptor.java)
 	"${J2GO[@]}" --src "$JF_SRC" --src "$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT Browser/common" \
 		"${JF_FILES[@]}" \
 		-- \
+		"${JF_REF_FILES[@]}" \
 		"${SWT_FILES[@]}" \
 		org/eclipse/swt/internal/C.java \
 		"${PI_FILES[@]}"
@@ -889,6 +896,7 @@ if [ "$PLATFORM" = cocoa ]; then
 		"${JT_FILES[@]}" \
 		-- \
 		"${JF_FILES[@]}" \
+		"${JF_REF_FILES[@]}" \
 		"${SWT_FILES[@]}" \
 		org/eclipse/swt/internal/C.java \
 		"${PI_FILES[@]}"

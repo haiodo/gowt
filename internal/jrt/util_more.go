@@ -97,6 +97,12 @@ func (it *Iterator) Next() any {
 
 func (it *Iterator) Remove() { it.list.Remove(it.items[it.next-1]) }
 
+// HasMoreElements and NextElement are java.util.Enumeration, which the JDK collections also
+// implement; the ResourceBundle key enumeration reaches for that spelling.
+func (it *Iterator) HasMoreElements() bool { return it.HasNext() }
+
+func (it *Iterator) NextElement() any { return it.Next() }
+
 // ListCopyOf is List.copyOf.
 func ListCopyOf(l *List) *List { return &List{items: l.ToArray()} }
 
@@ -283,6 +289,22 @@ func IsAssignableFrom(to, from reflect.Type) bool {
 // Compute is Map.compute(key, (k, old) -> new): a nil result removes the key.
 func (m *Map) Compute(k any, fn any) any {
 	v := callFunc(fn, k, m.Get(k))
+	if IsNil(v) {
+		m.Remove(k)
+		return nil
+	}
+	m.Put(k, v)
+	return v
+}
+
+// ComputeIfPresent is Map.computeIfPresent(key, (k, old) -> new): an absent key is left alone
+// without calling fn, a nil result removes the key.
+func (m *Map) ComputeIfPresent(k any, fn any) any {
+	old := m.Get(k)
+	if IsNil(old) {
+		return nil
+	}
+	v := callFunc(fn, k, old)
 	if IsNil(v) {
 		m.Remove(k)
 		return nil

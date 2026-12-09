@@ -640,6 +640,15 @@ public class Emitter {
 
 	public String qualifyManual(String goType, ITypeBinding t) { return packageQualifier.qualifyManual(goType, t); }
 
+	// Generic methods have no Go spelling of their own: a round that emits them erased maps every
+	// type variable to any (see GoTypes.map) and casts the result back at the call site (ErasedGenerics).
+	// The SWT port keeps them skipped - the few it needs (Display.SyncCall) are hand-written - while the
+	// JFace resource managers are generic all the way down (allocate/create/destroy/find) and need them.
+	public boolean emitsErasedGenerics(ITypeBinding declaring) {
+		return dev.gowt.j2go.GoTypes.platform == dev.gowt.j2go.Platform.WIN32
+				|| (declaring != null && declaring.getErasure().getQualifiedName().startsWith("org.eclipse.jface."));
+	}
+
 	// Tests reference API that may not be ported: such a type degrades to any instead of aborting.
 	public boolean degradesUnresolvedTypes() { return "swttests".equals(currentGoPackage) || "jfacetests".equals(currentGoPackage); }
 

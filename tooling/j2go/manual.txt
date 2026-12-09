@@ -171,6 +171,16 @@ org.eclipse.swt.internal.gtk.GdkRectangle#toRectangle()
 org.eclipse.jface.widgets.WidgetFactory#browser(I)
 org.eclipse.jface.util.Util#EMPTY_SORTED_SET
 
+# jface resource registries: the seams that need a class loader, an OSGi bundle or an ILog have no Go
+# stand-in - hand-written in the jface/resource*_manual.go files next to resource_manual.go (LruMap in
+# resource_lazyresourcemanager_manual.go). LruMap is the access-ordered LinkedHashMap (an evicting
+# LRU), like GC.GCTextData.Cache above.
+org.eclipse.jface.resource.ImageDescriptor#createFromFile(java.lang.Class,java.lang.String)
+org.eclipse.jface.resource.ResourceManager#createImageWithDefault(org.eclipse.jface.resource.ImageDescriptor)
+org.eclipse.jface.resource.JFaceResources#initializeDefaultImages()
+org.eclipse.jface.resource.JFaceResources#declareImage(java.lang.Object,java.lang.String,java.lang.String,java.lang.Class,java.lang.String)
+org.eclipse.jface.resource.LazyResourceManager.LruMap
+
 # win32 Accessible: instanceof Double/Float/Long on a Number and super.toString() have no Go form (swt/accessibility_manual_windows.go).
 org.eclipse.swt.accessibility.Accessible#setNumberVARIANT(J,java.lang.Number)
 org.eclipse.swt.accessibility.Accessible#toString()

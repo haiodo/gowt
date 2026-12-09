@@ -223,6 +223,12 @@ func (e *wkEngine) reload() {
 	}
 }
 
+// showInspector says where macOS opens it: WKWebView has no public call, and Safari's Web Inspector
+// attaches to a view made with Options.Inspectable.
+func (e *wkEngine) showInspector() error {
+	return errors.New("webview: the WKWebView inspector is opened from Safari (Develop > <this Mac> > the page), which attaches to this view; there is no public call to open it")
+}
+
 func (e *wkEngine) url() string {
 	if e.v == nil {
 		return ""

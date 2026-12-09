@@ -15,7 +15,8 @@ import (
 )
 
 type Options struct {
-	// Inspectable lets Safari's Web Inspector attach (macOS 13.3+).
+	// Inspectable turns the developer tools on: ShowInspector opens them, and on macOS it also lets
+	// Safari's Web Inspector attach (macOS 13.3+).
 	Inspectable bool
 
 	// ContentSecurityPolicy is the policy the answers of a SchemeHandler carry, unless the handler set
@@ -56,6 +57,8 @@ type WebView struct {
 	token string
 	// csp goes on the scheme answers, "" for none.
 	csp string
+	// inspectable is Options.Inspectable, which ShowInspector needs.
+	inspectable bool
 	// origins are the foreign origins AllowOrigin allowed; schemes are those HandleScheme serves.
 	origins map[string]bool
 	schemes map[string]bool
@@ -75,6 +78,8 @@ type engine interface {
 	goBack()
 	goForward()
 	reload()
+	// showInspector opens the page inspector, or says why it cannot.
+	showInspector() error
 	url() string
 	handleScheme(scheme string, h SchemeHandler) error
 	// pageStarted reports whether the native view exists, which ends Handle and HandleScheme.
@@ -93,7 +98,7 @@ func New(parent Container, opts Options) (*WebView, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, fmt.Errorf("webview: no random token: %w", err)
 	}
-	w := &WebView{token: hex.EncodeToString(b), csp: cspFor(opts.ContentSecurityPolicy)}
+	w := &WebView{token: hex.EncodeToString(b), csp: cspFor(opts.ContentSecurityPolicy), inspectable: opts.Inspectable}
 	e, err := newEngine(w, parent.AsComposite(), opts)
 	if err != nil {
 		return nil, err
@@ -159,6 +164,19 @@ func (w *WebView) Eval(js string, done func(result string, err error)) {
 func (w *WebView) GoBack()    { w.e.goBack() }
 func (w *WebView) GoForward() { w.e.goForward() }
 func (w *WebView) Reload()    { w.e.reload() }
+
+// ShowInspector opens the developer tools of the page: the DevTools window of WebView2 and the inspector
+// pane of WebKitGTK. macOS has no public call for it - Safari's Web Inspector attaches to a view made with
+// Options.Inspectable - so it returns an error there, as it does without the option.
+func (w *WebView) ShowInspector() error {
+	switch {
+	case w.disposed:
+		return errors.New("webview: disposed")
+	case !w.inspectable:
+		return errors.New("webview: ShowInspector needs Options.Inspectable")
+	}
+	return w.e.showInspector()
+}
 
 // URL is the current page's URL ("" before the first load).
 func (w *WebView) URL() string { return w.e.url() }

@@ -216,7 +216,7 @@ Packages: `webview`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
-| WebView facade API, navigation, scripts | `webview/webview.go`, `webview/optional.go` | `webview/webview_{darwin,linux,windows}.go` | `webview/webview_gui_test.go` | `cmd/webviewdemo`, `cmd/minibrowser` |
+| WebView facade API, navigation, scripts, inspector | `webview/webview.go`, `webview/optional.go` | `webview/webview_{darwin,linux,windows}.go` | `webview/webview_gui_test.go`, `webview/inspector_test.go` | `cmd/webviewdemo`, `cmd/minibrowser` |
 | WKWebView bridge (macOS) | `webview/webview_darwin.go` | darwin | `webview/export_darwin_test.go` | [webview-browser.md](webview-browser.md) |
 | WebView2 bridge (Windows) | `webview/wv2_*.go` | windows | `webview/webview_windows_test.go`, `webview/wv2_util_test.go`, `webview/export_windows_test.go` | [webview-browser.md](webview-browser.md) |
 | WebKitGTK bridge (Linux) | `webview/webview_linux.go`, `webview/cookies_linux.go` | linux | `make test-webview-linux` (GUI tests in the Linux stand) | [webview-browser.md](webview-browser.md) |

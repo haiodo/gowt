@@ -171,6 +171,70 @@ func TestWebView(t *testing.T) {
 	}
 }
 
+// The macOS fact: WKWebView has no public call to open its inspector, so ShowInspector with Inspectable
+// reports where Safari opens it and the page keeps working. On Windows and Linux the same call opens a
+// pane this test does not watch; opening it by hand is what checks it.
+func TestWebViewInspector(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	if runtime.GOOS != "darwin" {
+		t.Skip("the macOS answer: elsewhere ShowInspector opens the pane")
+	}
+	var finished []string
+	var inspErr error
+	var sum string
+	var err error
+	onMain(func() {
+		err = g.Run(func(app *g.App) {
+			w := app.Window("webview-inspector")
+			var host *g.Panel
+			w.Add(g.Fill(g.Grow(), g.Ref(&host)))
+			wv, e := webview.New(host, webview.Options{Inspectable: true})
+			if e != nil {
+				t.Error(e)
+				app.Quit()
+				return
+			}
+			wv.HandleScheme("app", func(r webview.Request) *webview.Response {
+				return &webview.Response{MimeType: "text/html", Body: []byte("<title>inspector</title>page")}
+			})
+			wv.OnNavigationFinished = func(u string) { finished = append(finished, u) }
+			w.SetSize(400, 300)
+			w.Show()
+			wv.Navigate("app://host/inspector.html")
+			deadline := time.Now().Add(20 * time.Second)
+			var tick func()
+			tick = func() {
+				if len(finished) == 0 {
+					if time.Now().After(deadline) {
+						t.Error("the page did not load")
+						w.Close()
+						return
+					}
+					app.After(20*time.Millisecond, tick)
+					return
+				}
+				inspErr = wv.ShowInspector()
+				wv.Eval("1+1", func(r string, e error) {
+					sum = evalResultText(r, e)
+					w.Close()
+				})
+			}
+			tick()
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inspErr == nil || !strings.Contains(inspErr.Error(), "Safari") {
+		t.Errorf("ShowInspector with Inspectable = %v, want an error naming Safari", inspErr)
+	}
+	if sum != "2" {
+		t.Errorf("Eval after ShowInspector = %q, want 2", sum)
+	}
+}
+
 const optHTML = `<title>opt</title><body><script src="/opt.js"></script>
 <iframe srcdoc="<script src='/opt-sub.js'></script>"></iframe>`
 

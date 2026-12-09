@@ -80,6 +80,38 @@ What is *not* carried is everything else: the text of a field that is not bound 
 - The watcher polls: every interval it walks the app directory for `.go` files, `go.mod` and `go.sum`, and skips `vendor`, `testdata` and the directories whose name starts with `.` or `_`.
 - A snapshot is applied after the setup function has built the window and before the event loop runs. The QA build opens its windows without taking the focus on macOS and Windows, so a restart does not pull the user out of another window; on Linux the windows open normally.
 
+## A page from a dev server
+
+`tooling/gowtdev` reloads the app; the page of a web view can instead come from a dev server and reload itself. [Vite](https://vite.dev) serves `http://localhost:5173` while its client swaps modules inside the page (HMR), so an edit of the page's sources reaches the view without a rebuild or a restart of the app:
+
+```go
+wv, err := webview.New(host, webview.Options{Inspectable: true})
+if err != nil {
+	return err
+}
+if err := wv.AllowOrigin("http://localhost:5173"); err != nil { // the origin, before the first load
+	return err
+}
+if err := wv.Handle("save", func(a json.RawMessage) (any, error) { return save(a) }); err != nil {
+	return err
+}
+wv.Navigate("http://localhost:5173")
+```
+
+`AllowOrigin` takes an origin and refuses a path or a query; it must run before the first load, and a page of an origin the app does not serve cannot call Go: its `window.gowt.invoke` rejects with an error that names the origin. `Options.ContentSecurityPolicy` is not in play for that page either: it goes on the answers of `HandleScheme`, and this page carries the dev server's own headers, so its scripts and Vite's client run as they do in a browser. An edit of the app's Go sources still restarts the app through `gowtdev`, and the view then loads the page from the dev server again.
+
+`WebView.Reload()` reloads the page by hand, for a page whose own state HMR kept, and `WebView.Navigate` with the same address starts it over.
+
+### Opening the inspector
+
+| OS | How |
+|---|---|
+| Windows | `WebView.ShowInspector()` opens the DevTools window of WebView2. |
+| Linux | `WebView.ShowInspector()` opens the inspector pane of WebKitGTK. |
+| macOS | No public call: `WebView.ShowInspector()` returns an error, and the page appears in Safari's Develop menu (`Develop > <this Mac> > <page>`), where the Web Inspector attaches to the view. |
+
+`ShowInspector` and Safari's menu both need `webview.Options.Inspectable`, which turns the developer tools on: a view made without it returns an error that names the option instead of doing nothing.
+
 ## Limits
 
 - **Checked on one example only.** `examples/livereload` was run on macOS. The pilot application this feature was meant for (`fusion-desktop`) was not available, so the mode has not been tried on a real app, with a large interface, native toolbars or a web view.

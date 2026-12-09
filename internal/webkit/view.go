@@ -5,6 +5,7 @@ package webkit
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync"
 	"unsafe"
@@ -330,6 +331,18 @@ func (v *View) LoadHTML(html, baseURL string) {
 func (v *View) GoBack()    { webkit_web_view_go_back(v.widget) }
 func (v *View) GoForward() { webkit_web_view_go_forward(v.widget) }
 func (v *View) Reload()    { webkit_web_view_reload(v.widget) }
+
+// ShowInspector opens the inspector pane of the view; it needs Config.Inspectable, which turns the
+// developer extras on.
+func (v *View) ShowInspector() error {
+	i := webkit_web_view_get_inspector(v.widget)
+	if i == 0 {
+		return errors.New("webkit: the view has no inspector")
+	}
+	webkit_web_inspector_show(i)
+	return nil
+}
+
 func (v *View) Stop() {
 	v.stopped = true
 	webkit_web_view_stop_loading(v.widget)

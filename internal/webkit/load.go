@@ -22,6 +22,12 @@ var (
 // jsc_value_to_json is the JSON text of a JSC value, which Eval reports; webkitgen does not carry it.
 var jsc_value_to_json func(self uintptr, indent uint32) uintptr
 
+// The inspector of a view, which View.ShowInspector opens; webkitgen does not carry these either.
+var (
+	webkit_web_view_get_inspector func(self uintptr) uintptr
+	webkit_web_inspector_show     func(self uintptr)
+)
+
 // Load opens WebKitGTK and binds every generated function; the error names the missing package.
 func Load() error {
 	loadOnce.Do(func() {
@@ -40,6 +46,8 @@ func Load() error {
 		if loadErr == nil {
 			var missing []string
 			bindOne(&jsc_value_to_json, "jsc_value_to_json", &missing)
+			bindOne(&webkit_web_view_get_inspector, "webkit_web_view_get_inspector", &missing)
+			bindOne(&webkit_web_inspector_show, "webkit_web_inspector_show", &missing)
 			if len(missing) > 0 {
 				loadErr = fmt.Errorf("webview: WebKitGTK 4.1 lacks %s", strings.Join(missing, ", "))
 			}

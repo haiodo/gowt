@@ -248,6 +248,8 @@ func (e *wkEngine) reload() {
 	}
 }
 
+func (e *wkEngine) showInspector() error { return e.start().ShowInspector() }
+
 func (e *wkEngine) url() string {
 	if e.v == nil {
 		return ""

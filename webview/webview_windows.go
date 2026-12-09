@@ -611,6 +611,22 @@ func (e *wv2Engine) goBack()    { e.nav(40) }
 func (e *wv2Engine) goForward() { e.nav(41) }
 func (e *wv2Engine) reload()    { e.nav(31) }
 
+// showInspector opens the DevTools window of the page. Before the view exists the call waits with the
+// other operations, as a load does, and a failure then has no caller to report to.
+func (e *wv2Engine) showInspector() error {
+	if e.err != nil {
+		return e.err
+	}
+	if e.view != 0 {
+		if hr := vcall(e.view, 51); failed(hr) { // OpenDevToolsWindow
+			return hrErr("OpenDevToolsWindow", hr)
+		}
+		return nil
+	}
+	e.do(func() { vcall(e.view, 51) }, func(error) {}) // OpenDevToolsWindow
+	return nil
+}
+
 func (e *wv2Engine) canGoBack() bool    { return e.flag(38) }
 func (e *wv2Engine) canGoForward() bool { return e.flag(39) }
 

@@ -245,7 +245,7 @@ Packages: `jface`.
 | Layout factories | `jface/layout_*.go` | one source | `tests/jfacetests/layout_*test.go` | `examples/jface` |
 | Widget factories | `jface/widgets_*factory.go` | one source | `tests/jfacetests/widgets_*test.go` | `examples/jface`, `cmd/jfacedemo` |
 | Dialogs and constants | `jface/dialogs_*.go` | one source | `tests/jfacetests/*` | [jface.md](jface.md) |
-| Resource registries and default icons | `jface/resource_*.go`, `jface/icons/*.png` | one source | - | [jface.md](jface.md) |
+| Resource registries, default icons and fonts | `jface/resource_*.go`, `jface/resources_manual.go`, `jface/icons/*.png`, `jface/jfacefonts*.properties` | one source | - | [jface.md](jface.md) |
 | Viewers support | `jface/viewers_*.go` | one source | - | [jface.md](jface.md) |
 
 ## QA

@@ -60,7 +60,9 @@ final class JdkIntrinsics {
 		}
 		if (qualified.equals("java.lang.String") && mb.getName().equals("lastIndexOf")) {
 			boolean strArg = ((Expression) mi.arguments().get(0)).resolveTypeBinding().getQualifiedName().equals("java.lang.String");
-			return jrtCall("LastIndexOf", recv(mi) + ", " + (strArg ? arg(mi, 0) : "string(rune(" + arg(mi, 0) + "))"));
+			String needle = strArg ? arg(mi, 0) : "string(rune(" + arg(mi, 0) + "))";
+			if (mi.arguments().size() == 2) return jrtCall("LastIndexOfFrom", recv(mi) + ", " + needle + ", " + arg(mi, 1));
+			return jrtCall("LastIndexOf", recv(mi) + ", " + needle);
 		}
 		// Integer.toHexString treats its argument as UNSIGNED 32-bit, matching Go's uint32 here.
 		if (qualified.equals("java.lang.Integer") && mb.getName().equals("toHexString")) {

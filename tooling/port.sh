@@ -3,6 +3,8 @@
 # --out is the repo root: each file lands under swt/, internal/<platform>/ or examples/<name>/ per its
 # own Java package (see GoTypes.goPackageDir). PLATFORM=cocoa|win32|gtk picks the platform sources;
 # files translated from them get a _<goos>.go suffix, files from */common stay unsuffixed.
+# PORT_ROUND=jface regenerates only the jface round (package jface and tests/jfacetests) from the
+# generated swt, PI and browser code that run reads as reference.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,6 +21,20 @@ PI_SRC="$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT PI/$PLATFORM/org/eclipse/s
 J2GO=(java -jar tooling/j2go/target/j2go.jar --swt "$SWT_REPO" --out . --platform "$PLATFORM")
 EVENTS_DIR="$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT/common/org/eclipse/swt/events"
 
+# JUnit's own jars are only on the parser classpath (pom.xml "provided").
+M2="${M2_REPO:-$HOME/.m2/repository}"
+JUNIT_CP="$M2/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar"
+JUNIT_CP+=":$M2/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar"
+JUNIT_CP+=":$M2/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar"
+JUNIT_CP+=":$M2/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar"
+JUNIT_CP+=":$M2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar"
+
+PORT_ROUND="${PORT_ROUND:-all}"
+case "$PORT_ROUND" in
+	all|jface) ;;
+	*) echo "port.sh: PORT_ROUND must be all or jface" >&2; exit 2 ;;
+esac
+
 mvn -q -DskipTests -f tooling/j2go/pom.xml package
 
 # gtk: Java declarations of internal/gtk's API for j2go (type information; no PI sources), made from the call
@@ -32,7 +48,7 @@ fi
 # Drops the generated files of the shared set (cocoa only: it is the reference platform that owns the shared
 # files, see README "Round 20") and of this platform (a renamed or removed source then leaves nothing stale);
 # another platform's _<goos>.go files stay.
-for f in swt/*.go swt/swtreflect/*.go "$PI_DIR"/*.go examples/*/*.go tests/swttests/*.go jface/*.go tests/jfacetests/*.go browser/*.go; do
+for f in $(if [ "$PORT_ROUND" = jface ]; then echo jface/*.go tests/jfacetests/*.go; else echo swt/*.go swt/swtreflect/*.go "$PI_DIR"/*.go examples/*/*.go tests/swttests/*.go jface/*.go tests/jfacetests/*.go browser/*.go; fi); do
 	[ -e "$f" ] || continue
 	case "$f" in
 		"$PI_DIR"/*) ;;
@@ -351,6 +367,55 @@ if [ "$PLATFORM" = gtk ]; then
 fi
 # win32: the vtable base of the COM objects DnD and Accessible subclass; COMObject is translated into package swt with its subclasses (GoTypes.goPackageDir).
 [ "$PLATFORM" != win32 ] || SWT_FILES+=(org/eclipse/swt/internal/ole/win32/COMObject.java)
+# Round 22 jface: org.eclipse.jface layout/widgets (+ the util and viewers data classes they use) -> package jface, shared by every OS,
+# so only the reference platform emits it. swt, C.java and the cocoa files are reference-only. Browser/common is on the source path for
+# name resolution only (BrowserFactory, WidgetFactory.browser are not translated).
+jface_round() {
+	UI_REPO="${UI_REPO:-/Users/haiodo/Develop/repos/eclipse.platform.ui}"
+	JF_SRC="$UI_REPO/bundles/org.eclipse.jface/src"
+	JF=org/eclipse/jface
+	JF_FILES=($(cd "$JF_SRC" && ls $JF/layout/*.java $JF/widgets/*.java | grep -v BrowserFactory.java))
+	JF_FILES+=($JF/util/Geometry.java $JF/util/Util.java $JF/viewers/ColumnLayoutData.java $JF/viewers/ColumnPixelData.java
+		$JF/viewers/ColumnWeightData.java $JF/dialogs/IDialogConstants.java)
+	# org.eclipse.jface.resource: the color/font/image registries and their descriptors, plus the
+	# util classes they use. CompositeImageDescriptor and the URL and bundle-locating descriptors need
+	# a class loader, java.net.URL and the SWT image internals, so they are modeled but not emitted
+	# (reference-only below).
+	RES=$JF/resource
+	JF_FILES+=($JF/util/IPropertyChangeListener.java $JF/util/PropertyChangeEvent.java)
+	JF_RESOURCE_FILES=($(cd "$JF_SRC" && ls $RES/*.java | grep -v -e /CompositeImageDescriptor.java \
+		-e /ResourceLocator.java -e /URLImageDescriptor.java))
+	JF_FILES+=("${JF_RESOURCE_FILES[@]}")
+	JF_REF_FILES=($RES/CompositeImageDescriptor.java $RES/ResourceLocator.java $RES/URLImageDescriptor.java)
+	"${J2GO[@]}" --src "$JF_SRC" --src "$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT Browser/common" \
+		"${JF_FILES[@]}" \
+		-- \
+		"${JF_REF_FILES[@]}" \
+		"${SWT_FILES[@]}" \
+		org/eclipse/swt/internal/C.java \
+		"${PI_FILES[@]}"
+
+	# JFace's JUnit 5 tests for layout and widgets -> tests/jfacetests, run by `make test-jface`. The jface set is reference-only here.
+	JT_SRC="$UI_REPO/tests/org.eclipse.jface.tests/src"
+	JT=org/eclipse/jface/tests
+	JT_FILES=($(cd "$JT_SRC" && ls $JT/layout/*Test.java $JT/widgets/*.java | grep -v "All.*Tests.java\|BrowserFactory"))
+	"${J2GO[@]}" --classpath "$JUNIT_CP" --src "$JF_SRC" --src "$JT_SRC" --src "$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT Browser/common" \
+		"${JT_FILES[@]}" \
+		-- \
+		"${JF_FILES[@]}" \
+		"${JF_REF_FILES[@]}" \
+		"${SWT_FILES[@]}" \
+		org/eclipse/swt/internal/C.java \
+		"${PI_FILES[@]}"
+}
+
+if [ "$PORT_ROUND" = jface ]; then
+	[ "$PLATFORM" = cocoa ] || { echo "port.sh: PORT_ROUND=jface needs PLATFORM=cocoa" >&2; exit 2; }
+	jface_round
+	gofmt -w jface/*.go tests/jfacetests/*.go
+	exit
+fi
+
 # SWT classes (shared and platform) join the PI bindings in the declaration-aware layout (roadmap
 # TSK-05): units over --part-target lines split into named method parts, small units stay
 # byte-identical single files.
@@ -732,13 +797,7 @@ mkdir -p examples/controlexample/res
 cp "$EX_SRC/$CE"/*.png "$EX_SRC/$CE"/*.gif "$EX_SRC/$CE"/*.bmp "$EX_SRC/examples_control.properties" examples/controlexample/res/
 
 # Round 12 tests: SWT's JUnit 5 tests -> tests/swttests (package swttests), run by cmd/swttest on
-# the main thread. JUnit's own jars are only on the parser classpath (pom.xml "provided").
-M2="${M2_REPO:-$HOME/.m2/repository}"
-JUNIT_CP="$M2/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar"
-JUNIT_CP+=":$M2/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar"
-JUNIT_CP+=":$M2/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar"
-JUNIT_CP+=":$M2/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar"
-JUNIT_CP+=":$M2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar"
+# the main thread.
 TJ=org/eclipse/swt/tests/junit
 TEST_FILES=(
 	$TJ/SwtTestUtil.java
@@ -864,45 +923,10 @@ mkdir -p tests/swttests/testdata
 cp "$TESTS_SRC"/*.png "$TESTS_SRC"/*.gif "$TESTS_SRC"/*.bmp "$TESTS_SRC"/*.jpg "$TESTS_SRC"/*.svg "$TESTS_SRC"/*.txt "$TESTS_SRC"/*.html tests/swttests/testdata/
 
 
-# Round 22 jface: org.eclipse.jface layout/widgets (+ the util and viewers data classes they use) -> package jface, shared by every OS,
-# so only the reference platform emits it. swt, C.java and the cocoa files are reference-only. Browser/common is on the source path for
-# name resolution only (BrowserFactory, WidgetFactory.browser are not translated).
+# Round 22 jface (defined above) and org.eclipse.swt.browser: the common layer (Browser, WebBrowser,
+# BrowserFunction, events) -> package browser, shared by every OS. Only the reference platform emits both.
 if [ "$PLATFORM" = cocoa ]; then
-	UI_REPO="${UI_REPO:-/Users/haiodo/Develop/repos/eclipse.platform.ui}"
-	JF_SRC="$UI_REPO/bundles/org.eclipse.jface/src"
-	JF=org/eclipse/jface
-	# org.eclipse.jface.resource: the color/font/image registries and their descriptors, plus the
-	# util/preference classes they use. The URL and bundle-locating descriptors need a class loader,
-	# java.net.URL and the SWT image internals, and LazyResourceManager extends an access-ordered
-	# LinkedHashMap; both are modeled but not emitted (reference-only below).
-	RES=$JF/resource
-	JF_RESOURCE_FILES=($(cd "$JF_SRC" && ls $RES/*.java | grep -v -e /CompositeImageDescriptor.java -e /DeferredImageDescriptor.java \
-		-e /LazyResourceManager.java -e /ResourceLocator.java -e /URLImageDescriptor.java))
-	JF_FILES+=("${JF_RESOURCE_FILES[@]}")
-	JF_REF_FILES=($RES/DeferredImageDescriptor.java $RES/LazyResourceManager.java $RES/URLImageDescriptor.java)
-	"${J2GO[@]}" --src "$JF_SRC" --src "$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT Browser/common" \
-		"${JF_FILES[@]}" \
-		-- \
-		"${JF_REF_FILES[@]}" \
-		"${SWT_FILES[@]}" \
-		org/eclipse/swt/internal/C.java \
-		"${PI_FILES[@]}"
-
-	# JFace's JUnit 5 tests for layout and widgets -> tests/jfacetests, run by `make test-jface`. The jface set is reference-only here.
-	JT_SRC="$UI_REPO/tests/org.eclipse.jface.tests/src"
-	JT=org/eclipse/jface/tests
-	JT_FILES=($(cd "$JT_SRC" && ls $JT/layout/*Test.java $JT/widgets/*.java | grep -v "All.*Tests.java\|BrowserFactory"))
-	"${J2GO[@]}" --classpath "$JUNIT_CP" --src "$JF_SRC" --src "$JT_SRC" --src "$SWT_REPO/bundles/org.eclipse.swt/Eclipse SWT Browser/common" \
-		"${JT_FILES[@]}" \
-		-- \
-		"${JF_FILES[@]}" \
-		"${JF_REF_FILES[@]}" \
-		"${SWT_FILES[@]}" \
-		org/eclipse/swt/internal/C.java \
-		"${PI_FILES[@]}"
-
-
-	# org.eclipse.swt.browser: the common layer (Browser, WebBrowser, BrowserFunction, events) -> package browser, shared by every OS.
+	jface_round
 	"${J2GO[@]}" "${BR_SRC[@]}" \
 		"${BR_FILES[@]}" \
 		-- \

@@ -245,6 +245,37 @@ func LastIndexOf(s, needle string) int32 {
 	return -1
 }
 
+// LastIndexOfFrom is String.lastIndexOf(str, fromIndex) in UTF-16 units: no match may start
+// after fromIndex, a larger fromIndex clamps to the last possible start, and a negative one
+// finds nothing.
+func LastIndexOfFrom(s, needle string, from int32) int32 {
+	if from < 0 {
+		return -1
+	}
+	if isASCII(s) {
+		last := len(s) - len(needle)
+		if int(from) < last {
+			last = int(from)
+		}
+		if last < 0 {
+			return -1
+		}
+		return int32(strings.LastIndex(s[:last+len(needle)], needle))
+	}
+	u := ToChars(s)
+	n := ToChars(needle)
+	last := len(u) - len(n)
+	if int(from) < last {
+		last = int(from)
+	}
+	for i := last; i >= 0; i-- {
+		if slices.Equal(u[i:i+len(n)], n) {
+			return int32(i)
+		}
+	}
+	return -1
+}
+
 // ClassGetResourceAsStream is Class.getResourceAsStream: the class is ignored, names resolve
 // against the one registered resource FS.
 func ClassGetResourceAsStream(class any, name string) InputStream {

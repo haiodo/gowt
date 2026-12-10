@@ -296,7 +296,7 @@ func StringConverterAsFontData(value string) *swt.FontData {
 			panic(NewDataFormatExceptionMessage(fmt.Sprintf("No correct font data format \"%s\"", value)))
 		}
 		height = StringConverterAsInt(jrt.Substring(value, heightIndex+1, length))
-		var faceIndex int32 = jrt.LastIndexOf(value, string(rune(StringConverterSEPARATOR)))
+		var faceIndex int32 = jrt.LastIndexOfFrom(value, string(rune(StringConverterSEPARATOR)), heightIndex-1)
 		if faceIndex == -1 {
 			panic(NewDataFormatExceptionMessage(fmt.Sprintf("No correct font data format \"%s\"", value)))
 		}

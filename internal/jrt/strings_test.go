@@ -24,6 +24,35 @@ func TestCyrillicIndices(t *testing.T) {
 	}
 }
 
+func TestLastIndexOfFrom(t *testing.T) {
+	if got := LastIndexOfFrom("a-b-c", "-", 2); got != 1 {
+		t.Fatalf("before the last separator: %d", got)
+	}
+	if got := LastIndexOfFrom("a-b-c", "-", 4); got != 3 {
+		t.Fatalf("clamped fromIndex: %d", got)
+	}
+	if got := LastIndexOfFrom("a-b-c", "-", 0); got != -1 {
+		t.Fatalf("fromIndex below the first match: %d", got)
+	}
+	if got := LastIndexOfFrom("a-b-c", "-", -1); got != -1 {
+		t.Fatalf("negative fromIndex: %d", got)
+	}
+	if got := LastIndexOfFrom("a-b-c", "", 1); got != 1 {
+		t.Fatalf("empty needle: %d", got)
+	}
+	// UTF-16 units, not bytes: the Cyrillic text is 18 units long but 31 bytes.
+	s := "привет мир, привет"
+	if got := LastIndexOfFrom(s, "т", 16); got != 5 {
+		t.Fatalf("char before the last one: %d", got)
+	}
+	if got := LastIndexOfFrom(s, "привет", 10); got != 0 {
+		t.Fatalf("needle spanning fromIndex: %d", got)
+	}
+	if got := LastIndexOfFrom(s, "мир", 9); got != 7 {
+		t.Fatalf("match ending past fromIndex: %d", got)
+	}
+}
+
 func TestSurrogatePairSplit(t *testing.T) {
 	s := "a\U0001F600b"
 	if StringLength(s) != 4 {

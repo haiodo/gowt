@@ -67,8 +67,8 @@ func (this *RGBColorDescriptor) initRGBColorDescriptorOriginalColor(originalColo
 }
 
 func (this *RGBColorDescriptor) Equals(obj any) bool {
-	other, ok60 := deviceResourceDescriptorImplAsRGBColorDescriptor(obj)
-	return ok60 && other.color.Equals(this.color) && other.originalColor == this.originalColor
+	other, ok51 := deviceResourceDescriptorImplAsRGBColorDescriptor(obj)
+	return ok51 && other.color.Equals(this.color) && other.originalColor == this.originalColor
 }
 
 func (this *RGBColorDescriptor) HashCode() int32 {

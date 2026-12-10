@@ -8,6 +8,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# ls and sort order by LC_COLLATE, and j2go numbers its temporary variables per run in file order, so the
+# generated output must not depend on the caller's locale. Pin C for every command (the CI's own setting).
+export LC_ALL=C LANG=C
+
 SWT_REPO="${SWT_REPO:-/Users/haiodo/Develop/repos/eclipse.platform.swt}"
 PLATFORM="${PLATFORM:-cocoa}"
 case "$PLATFORM" in

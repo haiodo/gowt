@@ -225,13 +225,13 @@ func (this *ResourceManager) Get(descriptorLike DeviceResourceDescriptorLike) an
 	}
 	_ = descriptor
 	var cached any = this.impl.find_(descriptor)
-	var cond51 any
+	var cond52 any
 	if !jrt.IsNil(cached) {
-		cond51 = cached
+		cond52 = cached
 	} else {
-		cond51 = this.impl.create_(descriptor)
+		cond52 = this.impl.create_(descriptor)
 	}
-	return cond51
+	return cond52
 }
 
 func (this *ResourceManager) CreateImage(descriptorLike ImageDescriptorLike) *swt.Image {
@@ -241,9 +241,9 @@ func (this *ResourceManager) CreateImage(descriptorLike ImageDescriptorLike) *sw
 	}
 	_ = descriptor
 	jrt.AssertIsNotNull(descriptor)
-	t52 := this.impl.create_(upcastImageDescriptorToDeviceResourceDescriptor(descriptor))
-	t53, _ := resourceManagerImplAsImage(t52)
-	return jrt.Cast[*swt.Image](t53)
+	t53 := this.impl.create_(upcastImageDescriptorToDeviceResourceDescriptor(descriptor))
+	t54, _ := resourceManagerImplAsImage(t53)
+	return jrt.Cast[*swt.Image](t54)
 }
 
 func (this *ResourceManager) GetDefaultImage() *swt.Image {
@@ -265,9 +265,9 @@ func (this *ResourceManager) CreateColor(descriptorLike ColorDescriptorLike) *sw
 		descriptor = descriptorLike.AsColorDescriptor()
 	}
 	_ = descriptor
-	t54 := this.impl.create_(upcastColorDescriptorToDeviceResourceDescriptor(descriptor))
-	t55, _ := resourceManagerImplAsColor(t54)
-	return jrt.Cast[*swt.Color](t55)
+	t55 := this.impl.create_(upcastColorDescriptorToDeviceResourceDescriptor(descriptor))
+	t56, _ := resourceManagerImplAsColor(t55)
+	return jrt.Cast[*swt.Color](t56)
 }
 
 func (this *ResourceManager) CreateColorDescriptor(descriptorLike swt.RGBLike) *swt.Color {
@@ -276,9 +276,9 @@ func (this *ResourceManager) CreateColorDescriptor(descriptorLike swt.RGBLike) *
 		descriptor = descriptorLike.AsRGB()
 	}
 	_ = descriptor
-	t56 := this.impl.create_(upcastRGBColorDescriptorToDeviceResourceDescriptor(NewRGBColorDescriptor(descriptor)))
-	t57, _ := resourceManagerImplAsColor(t56)
-	return jrt.Cast[*swt.Color](t57)
+	t57 := this.impl.create_(upcastRGBColorDescriptorToDeviceResourceDescriptor(NewRGBColorDescriptor(descriptor)))
+	t58, _ := resourceManagerImplAsColor(t57)
+	return jrt.Cast[*swt.Color](t58)
 }
 
 func (this *ResourceManager) DestroyColor(descriptorLike swt.RGBLike) {
@@ -305,9 +305,9 @@ func (this *ResourceManager) CreateFont(descriptorLike FontDescriptorLike) *swt.
 		descriptor = descriptorLike.AsFontDescriptor()
 	}
 	_ = descriptor
-	t58 := this.impl.create_(upcastFontDescriptorToDeviceResourceDescriptor(descriptor))
-	t59, _ := resourceManagerImplAsFont(t58)
-	return jrt.Cast[*swt.Font](t59)
+	t59 := this.impl.create_(upcastFontDescriptorToDeviceResourceDescriptor(descriptor))
+	t60, _ := resourceManagerImplAsFont(t59)
+	return jrt.Cast[*swt.Font](t60)
 }
 
 func (this *ResourceManager) DestroyFont(descriptorLike FontDescriptorLike) {

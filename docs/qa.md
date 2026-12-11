@@ -240,18 +240,19 @@ As on a system clipboard, one `SetContents` replaces all formats. The X11 select
 
 ## Dialogs
 
-In a QA build `MessageBox`, `Confirm`, `FileDialog`, `DirDialog`, `ColorDialog`, `FontDialog` and `PrintDialog` are not shown. Queue the answer before the action:
+In a QA build `MessageBox`, `Confirm`, `Prompt`, `FileDialog`, `DirDialog`, `ColorDialog`, `FontDialog` and `PrintDialog` are not shown. Queue the answer before the action:
 
 ```go
 app.Answer(qa.Dialog{Kind: "confirm", Reply: true})
 app.Find(qa.ID("delete")).Click()
-d := app.Dialogs()[0] // Kind, Title, Message, Buttons, Dir, Filters ...
+d := app.Dialogs()[0] // Kind, Title, Message, Buttons, Dir, Filters, Initial, Password, Multiline ...
 ```
 
 | Kind | Reply |
 |---|---|
 | `message` | button name: `"OK"`, `"Cancel"`, `"Yes"`, `"No"`, `"Retry"`, `"Abort"`, `"Ignore"` |
 | `confirm` | `true` or `false` |
+| `prompt` | the text of the field, as the app gets it; `Cancel: true` stands for Cancel, Esc or the window button |
 | `file` | a path, or a list of paths for a `Multi` open dialog |
 | `dir` | a path |
 | `color` | `"#rrggbb"` |
@@ -259,6 +260,8 @@ d := app.Dialogs()[0] // Kind, Title, Message, Buttons, Dir, Filters ...
 | `print` | the path of a PDF file: `PrintDialog` returns a job that writes it, as `PrintToPDF` does |
 
 `Cancel: true` answers as a dismissed dialog. Answers are used in order per kind. A dialog with no answer gets Cancel and fails the action that opened it, so a test never hangs on a native dialog. `App(t)` clears answers and the record.
+
+A prompt is scripted before its shell exists, so the driver sees it in `Dialogs()` and never in the dump: `Kind` is `"prompt"`, `Message` is the `PromptData.Label` above the field, and `Initial`, `Password` and `Multiline` say how the field is set up. `Reply` holds the text the app got.
 
 ## Waiting
 

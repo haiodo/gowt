@@ -118,9 +118,9 @@ func newServer(a *app) *mcp.Server {
     "clear": {"type": "boolean", "description": "drop the record, the queued answers and the dialog failures"},
     "answer": {"type": "object", "description": "queue the answer for the next dialog of this kind, which is the dialog the action about to run will open",
       "properties": {
-        "kind": {"type": "string", "enum": ["message", "confirm", "file", "dir", "color", "font", "print"], "description": "the dialog kind"},
+        "kind": {"type": "string", "enum": ["message", "confirm", "prompt", "file", "dir", "color", "font", "print"], "description": "the dialog kind"},
         "cancel": {"type": "boolean", "description": "answer as the user who dismissed the dialog"},
-        "reply": {"description": "the reply: a button name for message, a bool for confirm, a path (or a list of paths for multi) for file, a path for dir, \"#rrggbb\" for color, a font object for font, a PDF path for print"}
+        "reply": {"description": "the reply: a button name for message, a bool for confirm, the text of the field for prompt, a path (or a list of paths for multi) for file, a path for dir, \"#rrggbb\" for color, a font object for font, a PDF path for print"}
       },
       "required": ["kind"]}
   }

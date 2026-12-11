@@ -20,7 +20,8 @@ import (
 func init() {
 	qaDialog = func(c dialogCall) (json.RawMessage, bool, bool) {
 		return qa.Ask(qa.Dialog{Kind: c.Kind, Title: c.Title, Message: c.Message, Buttons: c.Buttons, Dir: c.Dir,
-			Name: c.Name, Save: c.Save, Multi: c.Multi, Filters: c.Filters})
+			Name: c.Name, Save: c.Save, Multi: c.Multi, Filters: c.Filters, Initial: c.Initial,
+			Password: c.Password, Multiline: c.Multiline})
 	}
 	qaDialogFailed = qa.Failed
 	qaPopover = func(p *Popover) {

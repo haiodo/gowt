@@ -76,6 +76,8 @@ type dialogCall struct {
 	Dir, Name            string
 	Save, Multi          bool
 	Filters              []string
+	Initial              string
+	Password, Multiline  bool
 }
 
 // Set by a QA build (qa_on.go). With the QA server running a dialog takes the test's scripted answer
@@ -157,6 +159,79 @@ func (w *Window) Confirm(title, text string) bool {
 		return yes
 	}
 	return w.MessageBox(Message{title, text, IconQuestion, ButtonsYesNo}) == AnswerYes
+}
+
+// PromptData describes a text prompt: one label, one field, OK and Cancel.
+type PromptData struct {
+	Title, Label, Initial string
+	Password, Multiline   bool
+}
+
+// Prompt shows d modal over w and returns the field's text; ok is false if Cancel, Esc or the
+// window button closed it. Enter confirms a single-line field; a multiline one keeps it for a new line.
+func (w *Window) Prompt(d PromptData) (text string, ok bool) {
+	if r, cancel, handled := scripted(dialogCall{Kind: "prompt", Title: d.Title, Message: d.Label, Initial: d.Initial,
+		Password: d.Password, Multiline: d.Multiline}); handled {
+		if cancel || !replyAs("prompt", r, &text) {
+			return "", false
+		}
+		return text, true
+	}
+	s := swt.NewShellParentStyle(w.shell, swt.DIALOG_TRIM|swt.APPLICATION_MODAL)
+	s.SetText(d.Title)
+	s.SetLayout(swt.NewGridLayoutNumColumnsMakeColumnsEqualWidth(2, true))
+	l := swt.NewLabel(s, swt.WRAP)
+	l.SetText(d.Label)
+	ld := swt.NewGridData()
+	ld.HorizontalSpan, ld.WidthHint = 2, 320
+	l.SetLayoutData(ld)
+	style := int32(swt.SINGLE | swt.BORDER)
+	if d.Multiline {
+		style = swt.MULTI | swt.WRAP | multilineScroll | swt.BORDER
+	} else if d.Password {
+		style |= swt.PASSWORD
+	}
+	t := swt.NewText(s, style)
+	t.SetText(d.Initial)
+	t.SelectAll()
+	td := swt.NewGridData()
+	td.HorizontalSpan, td.HorizontalAlignment, td.GrabExcessHorizontalSpace = 2, swt.FILL, true
+	t.SetLayoutData(td)
+	accept := func() {
+		if s.IsDisposed() { // the shell default button and the field's Enter can both report one press
+			return
+		}
+		text, ok = t.GetText(), true
+		s.Close()
+	}
+	button := func(label string, accepts bool) *swt.Button {
+		b := swt.NewButton(s, swt.PUSH)
+		b.SetText(label)
+		b.SetLayoutData(swt.NewGridDataStyle(swt.GridDataFILL_HORIZONTAL))
+		b.AddSelectionListener(swt.SelectionListenerWidgetSelectedAdapter(func(*swt.SelectionEvent) {
+			if accepts {
+				accept()
+				return
+			}
+			s.Close()
+		}))
+		return b
+	}
+	s.SetDefaultButton(button("OK", true))
+	button("Cancel", false)
+	if !d.Multiline {
+		// A single-line Text swallows CR and reports DefaultSelection instead of pressing the default button.
+		t.AddSelectionListener(swt.SelectionListenerWidgetDefaultSelectedAdapter(func(*swt.SelectionEvent) { accept() }))
+	}
+	s.Pack()
+	s.Open()
+	dsp := s.GetDisplay()
+	for !s.IsDisposed() {
+		if !dsp.ReadAndDispatch() {
+			dsp.Sleep()
+		}
+	}
+	return text, ok
 }
 
 // FileFilter is one entry of the file type chooser; Pattern is "*.png;*.jpg", "*" matches all.

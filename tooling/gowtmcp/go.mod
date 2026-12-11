@@ -1,6 +1,6 @@
 module github.com/haiodo/gowt/tooling/gowtmcp
 
-go 1.27
+go 1.27.4
 
 require (
 	github.com/haiodo/gowt v0.0.0

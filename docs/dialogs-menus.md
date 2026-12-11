@@ -23,6 +23,17 @@ if a == gowt.AnswerYes { ... }
 - Answers: `AnswerOK`, `AnswerCancel`, `AnswerYes`, `AnswerNo`, `AnswerRetry`, `AnswerAbort`, `AnswerIgnore`. Closing the box with the window button gives `AnswerCancel` (or `AnswerNo`, `AnswerOK` when there is no Cancel).
 - `w.Confirm(title, text) bool` is the short form for a yes/no question.
 
+## Text prompts
+
+`Prompt` asks for one line of text, or a block of it:
+
+```go
+name, ok := w.Prompt(gowt.PromptData{Title: "Rename", Label: "New name", Initial: old})
+if ok { rename(old, name) }
+```
+
+`PromptData{Title, Label, Initial string; Password, Multiline bool}`: `Label` is the wrapping question above the field, `Initial` the text it starts with, selected. Enter confirms a single-line field; in a multiline one Enter is a new line and the OK button confirms. `ok` is false when Cancel, Esc or the window button closes the dialog. `Password` masks the text; `Multiline` wins over it, so a multiline field is plain.
+
 ## File, folder, colour and font dialogs
 
 | Call | Result |

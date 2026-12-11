@@ -120,6 +120,35 @@ Options of `Field` after the control go to the label (`Foreground`, `Typeface`, 
 
 `t.Column("Subject", gowt.Scaled(200), gowt.Fit())` sizes the column to its header and its widest cell, now and after every `Row`, `Remove`, `Clear`, `Rows`, `Nodes`, expand and collapse (once per event-loop turn). The width argument is only the first width. `t.FitColumns()` does it once for every column. Every row is measured: with tens of thousands of rows call `Column.Pack` once after loading instead. Windows uses the toolkit's autosize; macOS and Linux measure the texts with the control's font, since the toolkit's `Pack` saw only the cached cells on macOS and gave only the header width on Linux (cell padding 10 and 12 points, 18 and 24 per tree level, images and their 6 point gap included).
 
+## Rows: a bound table and a virtual one
+
+A table over a list that changes has two shapes. `gowt.Rows` keeps one row per element of an rx list, matched by key, and fills only new or changed rows; `rx.NewSlice` owns that list and every mutation is one change:
+
+```go
+sizes := rx.NewSlice([]string{"4 KB", "1.2 MB"})
+gowt.Table(gowt.Grow(),
+	gowt.Init(func(t *gowt.TableView) { t.Column("Size", 80, gowt.Right()) }),
+	gowt.Rows(sizes, func(s string) string { return s }, func(r *gowt.TableRow, s string) {
+		r.SetTextAt(0, s)
+	}))
+sizes.Append("3 MB") // the rows follow on the next turn, or at rx.Flush()
+```
+
+For more data than the table should fill at once, `gowt.VirtualTable(count, fill)` fills a row only when the native table materializes it, and no binding knows when the list changed. `Watch` bridges the two: the `Batch` sets the count and refreshes the rows that were already filled.
+
+```go
+// tb is a *gowt.TableView, created with gowt.Ref(&tb); sizes is the Slice above
+sync := func(v []string) {
+	tb.Batch(func() {
+		tb.SetRowCount(len(v))
+		tb.Refresh() // fill reads the list by index: without it the filled rows keep the old text
+	})
+}
+gowt.Watch(tb, sizes, sync)
+```
+
+See [events.md](events.md#rows-bound-to-state) for the diff and its cost.
+
 ## Badges and chips
 
 There is no badge widget, on purpose. None of the three systems has a native chip control to wrap (GNOME uses a Label with a CSS class, macOS has none, WinUI's `InfoBadge` is a notification dot), and one drawn by gowt would need its text width before layout, which the facade does not have: text can be measured only inside a paint callback. A pill is a small `Canvas` that fills itself into the size it gets:

@@ -213,6 +213,7 @@ go func() { for v := range updates { count.Post(v) } }()    // from any goroutin
 | `rx.New(v)`, `rx.NewFunc(v, eq)` | a `State`; `Set` of an equal value does nothing. `eq` nil: every `Set` notifies (slices, maps) |
 | `s.Get()`, `s.Peek()`, `s.Set(v)`, `s.Update(f)` | read and subscribe, read only, write, write `f(current)` |
 | `s.Post(v)` | the only call safe from any goroutine; the last value wins, one hop to the UI thread per batch |
+| `rx.NewSlice(items)`, `*rx.Slice[T]` | a list state: `Get` and `Peek` return a copy, `Len` and `At` read it (`At` panics out of range), and `Set`, `SetAt`, `Append`, `Insert`, `Remove`, `Update(f)` each write once, so a call is one change. It is an `rx.Reader[[]T]`: `Rows` takes it as it takes a `State` of a slice |
 | `rx.Compute(fn)`, `rx.ComputeFunc(fn, eq)` | a `Derived`: recomputed when read after a source changed; an equal result stops the change there |
 | `rx.Effect(fn)` | runs `fn` now and again after its sources changed; returns `dispose` |
 | `rx.OnCleanup(f)` | inside an `Effect` or a `Derived`: `f` runs before the next run and on dispose; inside a `Scope`: on dispose |
@@ -273,6 +274,28 @@ Linux (GTK, arm64, Docker), 1000 rows, two columns, per change after `app.Flush(
 | Tree, 100 nodes with 10 children each, 10 changed | 36 µs, 75 allocs | 5.9 ms, 47791 allocs |
 
 Setting the texts of the 10 changed rows by hand, knowing which they are, takes 17 µs and 64 allocs.
+
+`rx.NewSlice(items)` is the other way to hold the list: a `*rx.Slice[T]` set once, where `Append`, `SetAt`, `Remove` and `Update(f)` change it in place, one change per call, and `Rows` takes it as it takes a `State` of a slice. Reads return copies: `Get`, `Peek`, `Len` and `At`.
+
+A virtual table is not bound this way: it has no keys to match rows by. `Watch` the Slice, set the count and refresh the rows the native table has materialized, in one `Batch` so both land in one layout:
+
+```go
+names := rx.NewSlice([]string{"a", "b", "c"})
+var tb *gowt.TableView
+w.Add(gowt.Table(gowt.Grow(), gowt.Ref(&tb),
+	gowt.Init(func(t *gowt.TableView) { t.Column("Name", 120) }),
+	gowt.VirtualTable(0, func(r *gowt.TableRow, i int) {
+		if i < names.Len() {
+			r.SetTextAt(0, names.At(i))
+		}
+	})))
+gowt.Watch(tb, names, func(v []string) {
+	tb.Batch(func() {
+		tb.SetRowCount(len(v))
+		tb.Refresh() // the fill reads the Slice by index: without it the materialized rows keep the old text
+	})
+})
+```
 
 ## Errors
 

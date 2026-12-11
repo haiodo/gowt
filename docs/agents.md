@@ -221,7 +221,7 @@ Rows, nodes, columns, tool items and menu items are not widgets: they come from 
 Rows that show data in rx state are declared, as Svelte's `{#each list as item (key)}`: one row per element, matched by key when the state changes. Only new rows and rows whose element is no longer `==` run `fill`; the rest, selection and expansion included, stay as they are. The element type must be comparable: a struct of strings and numbers, or a pointer (compared by identity).
 
 ```go
-procs := rx.NewFunc([]proc(nil), nil)               // set or Post a new slice per poll
+procs := rx.NewSlice([]proc(nil))                   // or rx.NewFunc([]proc(nil), nil) with Set or Post of a new slice per poll
 gowt.Table(gowt.Grow(), gowt.Init(func(t *gowt.TableView) { t.Column("Name", 200); t.Column("CPU", 60) }),
 	gowt.Rows(procs, func(p proc) int { return p.pid }, func(r *gowt.TableRow, p proc) {
 		r.SetTextAt(0, p.name)
@@ -238,7 +238,7 @@ gowt.List(nil, gowt.Items(names))                  // *rx.State[[]string]; also 
 
 The binding owns the rows: no `Row`, `Remove` or `Clear` by hand on that widget. `kidsOf(d dir) []dir` returns a node's children (nil for a flat tree); `fill` runs after them, and `created` is false when only the element changed. A key that moves among its siblings gets its row made again (fill runs, selection and expansion are kept). Columns go in `Init`; `Rows` fills after it whatever the order of the options.
 
-`VirtualTable(count, fill, opts...)` is the index-based alternative to `Rows` for large data: `fill(row, index)` runs only when the native table materializes that row, not for every element up front. Change the data source, then call `table.Refresh()` to refill materialized rows; `table.SetRowCount(n)` changes the count. Unlike `Rows`, it needs no rx state or keys and does no diffing. Columns still go in `Init`, whatever the option order.
+`VirtualTable(count, fill, opts...)` is the index-based alternative to `Rows` for large data: `fill(row, index)` runs only when the native table materializes that row, not for every element up front. Change the data source, then call `table.Refresh()` to refill materialized rows; `table.SetRowCount(n)` changes the count. Unlike `Rows`, it needs no rx state or keys and does no diffing. Columns still go in `Init`, whatever the option order. A `*rx.Slice[T]` that feeds it goes through `Watch`: set the count and `Refresh` in one `Batch`, or the materialized rows keep the old text (see [events.md](events.md#rows-bound-to-state)).
 
 ## Leaving the facade
 

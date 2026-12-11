@@ -122,7 +122,25 @@ func toolbarItemWidth(*swt.Shell, string) int { return 0 }
 
 func setGlassGroup(*swt.Composite, float64) {}
 
-func sidebarInset() int32 { return 0 }
+// sidebarInset and inspectorInset inset the panes from the window edges by the 7 points of the macOS 26
+// sidebar, so both read as cards on the window background.
+func sidebarInset() int32 { return paneCardInset }
+
+// cardTop is the card inset: the panes start below it as well, or their headers would run over the top
+// edge of their own card.
+func cardTop() int32 { return paneCardInset }
+
+// panesOverlayAvailable is false: nothing here floats over a content that runs the whole client area.
+func panesOverlayAvailable() bool { return false }
+
+// setPaneCard gives c the card of a pane inset from the window edges: the fluent surface look.SetGlass
+// draws, without a blur behind it.
+func setPaneCard(c *swt.Composite, on bool) {
+	fluent.Glass(c, on)
+	if on {
+		fluent.GlassRadius(c, paneCardRadius)
+	}
+}
 
 // sidebarPadding is the side margin of the sidebar children, in points: the pill of a row starts 8 from
 // the pane edge, as the item margin of a WinUI NavigationView does.
@@ -149,7 +167,7 @@ func setSidebarChrome(_ *swt.Shell, sb *swt.Composite, _ *swt.Control) {
 
 func syncSidebar(*swt.Shell, *swt.Composite, [4]int32, bool) {}
 
-func inspectorInset() int32 { return 0 }
+func inspectorInset() int32 { return paneCardInset }
 
 func syncInspector(*swt.Composite, [4]int32, bool) {}
 

@@ -868,3 +868,83 @@ func barHeight(s *swt.Shell) int32 {
 	}
 	return 0
 }
+
+// itemWidth is the width of the bar widget for id, 0 while the bar does not show it.
+func (b *toolbarBar) itemWidth(id string) int {
+	if id == "" {
+		return 0
+	}
+	for _, p := range []*gowt.Panel{b.panel, b.side, b.strip} {
+		if p == nil || p.Unwrap().IsDisposed() {
+			continue
+		}
+		for _, c := range p.Unwrap().GetChildren() {
+			if c.GetDataKey("gowt.id") == id { // qatree.IDKey
+				return int(c.ComputeSize(swt.DEFAULT, swt.DEFAULT).X)
+			}
+		}
+	}
+	return 0
+}
+
+// BarMetrics are the numbers BarRowsOf needs from the layout: the client area of the window, the strip
+// the panes start below, the widths and insets of the two panes, and the heights of the rows.
+type BarMetrics struct {
+	// Client is the client area of the window: x, y, width, height.
+	Client [4]int32
+	// Top is the strip above the panes: the title bar and toolbar, plus the inset of the pane cards.
+	Top int32
+	// SideWidth and InspWidth are the widths of the panes, 0 for a hidden one.
+	SideWidth, InspWidth int32
+	// SideInset and InspInset are the gaps between the panes and the window edges.
+	SideInset, InspInset int32
+	// SideShown and InspShown say whether the window has the pane at all.
+	SideShown, InspShown bool
+	// BarHeight is the height of a row of the fallback bar, as the layout computes it from the items.
+	BarHeight int32
+	// StripWidth is the natural width of the Inspector row while the inspector is hidden and the row
+	// rides at the end of the bar. 0 means the window has no Inspector items.
+	StripWidth int32
+}
+
+// BarRows are the frames BarRowsOf reports, each x, y, width, height: the cards of the panes, the
+// column of the content, and the rows the SetToolbar items take in the headers of those cards. A row
+// never starts above the top of its card.
+type BarRows struct {
+	Sidebar, Inspector, Content, Bar, Side, Strip [4]int32
+}
+
+// BarRowsOf reports the frames the fallback bar lays out from the given numbers: the header row of the
+// content column, and the header row of each pane inside the card of that pane. It takes the numbers
+// the layout works from rather than a window, so a test reads the geometry without one; a window of
+// that size gives the same frames. The rows of a pane are zero while the pane is not on the window; the
+// Strip row is the header of the inspector card while the inspector is shown and the trailing end of
+// the bar while it is hidden, so StripWidth 0 means no Inspector items.
+func BarRowsOf(m BarMetrics) BarRows {
+	r := m.Client
+	ct := [4]int32{r[0], r[1] + m.Top, r[2], max(r[3]-m.Top, 0)}
+	var out BarRows
+	var sb, ib [4]int32
+	if m.SideShown {
+		var rest [4]int32
+		out.Sidebar, sb, rest, _ = sidebarFrames(r[0], r[1], r[2], r[3], m.SideWidth, m.SideInset, m.Top, sidebarDivider())
+		ct = rest
+	}
+	if m.InspShown {
+		out.Inspector, ib, ct, _ = inspectorFrames(ct[0], r[1], ct[2], r[3], m.InspWidth, m.InspInset, m.Top, sidebarDivider())
+	}
+	out.Content = ct
+	h := min(m.BarHeight, ct[3])
+	w := ct[2]
+	if out.Sidebar[2] > 0 {
+		out.Side = [4]int32{sb[0], sb[1], sb[2], min(h, sb[3])}
+	}
+	if out.Inspector[2] > 0 {
+		out.Strip = [4]int32{ib[0], ib[1], ib[2], min(h, ib[3])}
+	} else if sw := min(m.StripWidth, w); sw > 0 {
+		w -= sw
+		out.Strip = [4]int32{ct[0] + w, ct[1], sw, h}
+	}
+	out.Bar = [4]int32{ct[0], ct[1], w, h}
+	return out
+}

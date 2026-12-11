@@ -27,7 +27,7 @@ func TestToolbarItemWidth(t *testing.T) {
 				t.Errorf("width before the item exists %d, want 0", got)
 			}
 			item := look.ToolbarItem{Title: "Measure", ID: "metrics", Symbol: "eye", Sidebar: true, OnClick: func() {}}
-			if !look.SetToolbar(w, item) {
+			if look.SetToolbar(w, item) != look.ToolbarNative {
 				t.Error("no native toolbar")
 				w.Close()
 				return

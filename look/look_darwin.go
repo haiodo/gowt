@@ -359,17 +359,28 @@ func (d *toolbarDisposer) WidgetDisposed(*swt.DisposeEvent) {
 }
 
 // sidebarRadius and the 7-point inset match the Finder sidebar of macOS 26, measured on a screenshot.
-const sidebarRadius = 18
+const sidebarRadius = paneCardRadius
 
 // sidebarPadding is 0: the glass already insets the children, see sidebarInset.
 func sidebarPadding() int32 { return 0 }
 
 func sidebarInset() int32 {
 	if cocoa.GlassAvailable() {
-		return 7
+		return paneCardInset
 	}
 	return 0
 }
+
+// cardTop is 0: the glass starts at the top strip the panes already stop below, and a pane composite
+// that runs above its glass is deliberate here.
+func cardTop() int32 { return 0 }
+
+// panesOverlayAvailable is true with the glass: the panes float over a content that runs the whole
+// client area only where they are glass.
+func panesOverlayAvailable() bool { return cocoa.GlassAvailable() }
+
+// setPaneCard does nothing: the glass of setSidebarChrome and setInspectorChrome is the card.
+func setPaneCard(*swt.Composite, bool) {}
 
 // setSidebarChrome puts the glass straight behind the sidebar rather than through setGlass, whose
 // listeners would pin it to the sidebar frame: the glass also runs under the title bar strip.

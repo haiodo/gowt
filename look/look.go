@@ -55,6 +55,17 @@ var insetShells = map[*gowt.Window]bool{}
 // that full-size content runs under; it is zero without full-size content and off macOS.
 func refreshInset(w *gowt.Window) { w.SetTopInset(topInset(w.Unwrap())) }
 
+// paneTop is where the panes start: below the title bar and toolbar strip, and below the card inset
+// of the platforms whose panes are cards set off from the window edges.
+func paneTop(s *swt.Shell) int32 { return int32(topInset(s)) + cardTop() }
+
+// paneCardInset and paneCardRadius are the inset from the window edges and the corner radius of a pane
+// card, the 7 points and 18 points measured on the macOS 26 sidebar.
+const (
+	paneCardInset  = 7
+	paneCardRadius = 18
+)
+
 // SetGlass puts a Liquid Glass surface behind the container's content, with rounded corners; the
 // container and the controls under it, also those created later, stop painting their own background
 // as in a SetSidebar sidebar, and lists, tables and trees get the source-list style. It needs
@@ -243,33 +254,63 @@ type ToolbarItem struct {
 	Enabled rx.Reader[bool]
 }
 
+// ToolbarKind is what SetToolbar put on the window.
+type ToolbarKind int
+
+const (
+	// ToolbarNone means no items: nothing was added to the window.
+	ToolbarNone ToolbarKind = iota
+	// ToolbarNative means the items are in the toolbar of the platform.
+	ToolbarNative
+	// ToolbarFallback means the platform has no native toolbar and the items are a bar of gowt
+	// widgets, for a window that SetSidebar or SetInspector lays out.
+	ToolbarFallback
+)
+
 // SetToolbar puts a native unified toolbar (NSToolbar) on the window, replacing an earlier one; with
-// no items it removes the toolbar. On macOS 26 the items are Liquid Glass. It reports whether the
-// native toolbar exists. Where it does not (Windows, Linux), a window laid out by SetSidebar or
-// SetInspector, before or after this call, gets the items as a bar of gowt widgets at the top of its
-// content column: flat icon buttons, the window title, a search field, in the content's colour. A
-// window without either gets nothing there; build your own gowt.ToolBar in that case. Use it together with
-// SetFullSizeContent only if the content leaves room for the bar.
-func SetToolbar(w *gowt.Window, items ...ToolbarItem) bool {
-	ok := setToolbar(w.Unwrap(), items)
-	if b := bars[w.Unwrap()]; ok && b != nil {
+// no items it removes the toolbar. On macOS 26 the items are Liquid Glass. Where the platform has no
+// native toolbar (Windows, Linux), a window laid out by SetSidebar or SetInspector, before or after
+// this call, gets the items as a bar of gowt widgets: flat icon buttons, the window title, a search
+// field, in the content's colour. Each pane then shows its own items in its header: the Sidebar items
+// in the header of the sidebar, the Inspector items in the header of the inspector, the rest in the
+// header of the content column. A window without either pane gets nothing there; build your own
+// gowt.ToolBar in that case. Use it together with SetFullSizeContent only if the content leaves room
+// for the bar.
+func SetToolbar(w *gowt.Window, items ...ToolbarItem) ToolbarKind {
+	native := setToolbar(w.Unwrap(), items)
+	if b := bars[w.Unwrap()]; native && b != nil {
 		b.items = nil
 		b.build()
 	}
-	if !ok {
+	if !native {
 		b := barOf(w)
 		b.items = items
 		b.build()
 	}
 	refreshInset(w)
-	return ok
+	switch {
+	case native:
+		return ToolbarNative
+	case len(items) > 0:
+		return ToolbarFallback
+	}
+	return ToolbarNone
 }
 
-// ToolbarItemWidth returns the current width of the native AppKit item viewer for id on macOS. It reads
-// the current frame on every call, without a cache: after SetToolbar, a theme change or resize the next
-// call reports the newly laid-out frame. It returns 0 before a native frame is available, when id is
-// absent, and on other platforms.
-func ToolbarItemWidth(w *gowt.Window, id string) int { return toolbarItemWidth(w.Unwrap(), id) }
+// ToolbarItemWidth returns the current width of the item for id: the frame of the native AppKit item
+// viewer on macOS, the laid-out width of the widget of the fallback bar elsewhere. It reads the
+// current frame on every call, without a cache: after SetToolbar, a theme change or resize the next
+// call reports the newly laid-out frame. It returns 0 before a frame is available and when id is
+// absent.
+func ToolbarItemWidth(w *gowt.Window, id string) int {
+	if n := toolbarItemWidth(w.Unwrap(), id); n > 0 {
+		return n
+	}
+	if b := bars[w.Unwrap()]; b != nil {
+		return b.itemWidth(id)
+	}
+	return 0
+}
 
 // FocusSearch focuses the search field of the toolbar SetToolbar made for w (the item with OnSearch),
 // for an app that binds Cmd+F; it selects the text there and reports whether there is such a field. On
@@ -299,7 +340,7 @@ func SetGlassGroup(c Container, spacing float64) { setGlassGroup(c.AsComposite()
 // SetPanesOverlay opts into floating panes over content on macOS 26; other systems keep their layout.
 // The content then runs the whole client area: panes, bottom panel and toolbar draw over it in glass.
 func SetPanesOverlay(w *gowt.Window, on bool) {
-	on = on && sidebarInset() > 0
+	on = on && panesOverlayAvailable()
 	w.Unwrap().SetDataKeyValue("look.panesOverlay", on)
 	panesOverlayLayer(w.Unwrap(), on)
 	if l := layoutOf(w); l != nil {
@@ -412,9 +453,9 @@ func SetInspectorFullHeight(w *gowt.Window, on bool) {
 // the sidebar floats: Liquid Glass with rounded corners, inset from the window edges and running under
 // the traffic lights; the window gets full-size content, sidebar children and content start below the
 // title bar and toolbar, and the items and title of SetToolbar start past the sidebar. Older macOS
-// shows a flush sidebar material; Windows and Linux put two plain panels side by side, with the
-// SetToolbar items as a bar above the content. A background on w itself paints over the macOS
-// sidebar glass; colour the content instead.
+// shows a flush sidebar material; Windows and Linux draw the sidebar and the content as cards inset
+// from the window edges, with the SetToolbar items in the header of each. A background on w itself
+// paints over the macOS sidebar glass; colour the content instead.
 //
 // The user resizes the sidebar by dragging its edge, which stops at 88 points. Read and change
 // that with SidebarVisible, SetSidebarVisible, SidebarWidth and SetSidebarWidth, and keep it
@@ -428,6 +469,7 @@ func SetSidebar(w *gowt.Window, sidebar, content Container, width int) {
 	}
 	l.side = l.newPane(sb, width, sidebarPane)
 	setSidebarChrome(w.Unwrap(), sb, &l.side.sash.Control)
+	setPaneCard(sb, true)
 	fullHeightSidebar(w.Unwrap(), sb, l.sidebarFullHeight)
 	padSidebar(sb)
 	b := barOf(w)
@@ -455,9 +497,10 @@ func padSidebar(sb *swt.Composite) {
 // draws an NSSplitViewController inspector: flush with the top, right and bottom window edges and
 // running under the toolbar, its children starting below it. Older macOS shows a flush material;
 // Windows a plain panel, Linux a plain panel that takes the window background as its own, so a
-// NoBackground StyledText on it shows the pane rather than the theme's white base. Without a sidebar
-// there, the window also gets full-size content, and on Windows and Linux the SetToolbar items as a
-// bar above the content.
+// NoBackground StyledText on it shows the pane rather than the theme's white base. On Windows and
+// Linux the inspector is a card like the sidebar, inset from the window edges. Without a sidebar
+// there, the window also gets full-size content, and the SetToolbar items go in the header of the
+// inspector and of the content.
 //
 // The user resizes the inspector by dragging its left edge, which stops at 160 points and leaves the
 // content at least 200. Read and change that with InspectorVisible, SetInspectorVisible,
@@ -470,6 +513,7 @@ func SetInspector(w *gowt.Window, content, inspector Container, width int) {
 	}
 	l.insp = l.newPane(ib, width, inspectorPane)
 	setInspectorChrome(w.Unwrap(), ib, &l.insp.sash.Control)
+	setPaneCard(ib, true)
 	fullHeightInspector(w.Unwrap(), ib, l.inspectorFullHeight)
 	barOf(w).build()
 }
@@ -1143,7 +1187,7 @@ func (l *paneLayout) requiredWidth(content int32) int32 {
 func (l *paneLayout) overlayFrames(client [4]int32) [4]int32 { return client }
 
 func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) *swt.Point {
-	top := int32(topInset(c.GetShell()))
+	top := paneTop(c.GetShell())
 	ct := l.content.ComputeSize(swt.DEFAULT, swt.DEFAULT)
 	h := ct.Y + barHeight(c.GetShell())
 	if p := l.bottom; p.visible() {
@@ -1181,7 +1225,7 @@ func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 	r := c.GetClientArea()
 	s := c.GetShell()
 	l.fitMin()
-	top := int32(topInset(s))
+	top := paneTop(s)
 	paneHeight := r.Height
 	ct := [4]int32{r.X, r.Y + top, r.Width, max(r.Height-top, 0)}
 	if p := l.side; p != nil {

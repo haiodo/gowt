@@ -29,7 +29,16 @@ func toolbarItemWidth(*swt.Shell, string) int { return 0 }
 
 func setGlassGroup(*swt.Composite, float64) {}
 
-func sidebarInset() int32 { return 0 }
+// sidebarInset and inspectorInset inset the panes from the window edges by the 7 points of the macOS 26
+// sidebar, so both read as cards on the window background.
+func sidebarInset() int32 { return paneCardInset }
+
+// cardTop is the card inset: the panes start below it as well, or their headers would run over the top
+// edge of their own card.
+func cardTop() int32 { return paneCardInset }
+
+// panesOverlayAvailable is false: nothing here floats over a content that runs the whole client area.
+func panesOverlayAvailable() bool { return false }
 
 // sidebarPadding is the side margin of the sidebar children, in points; the rounded selection of a row
 // then starts 8 from the pane edge.
@@ -42,7 +51,7 @@ func setSidebarChrome(_ *swt.Shell, sb *swt.Composite, _ *swt.Control) {
 
 func syncSidebar(*swt.Shell, *swt.Composite, [4]int32, bool) {}
 
-func inspectorInset() int32 { return 0 }
+func inspectorInset() int32 { return paneCardInset }
 
 // syncInspector gives the pane a background of its own: an alpha-0 StyledText over a pane that only
 // inherits the shell's background drew the theme's white base instead.
@@ -106,11 +115,15 @@ const (
 	glassFrameKey  = "gowt.glass.frame"
 )
 
-// glassFrame draws the CSS border and ring: the SWT composite paints the CSS background only.
-type glassFrame struct{ c *swt.Composite }
+// cssFrame draws the CSS border, ring and rounded background of a widget: the SWT composite paints
+// its own background square and ignores the CSS corners.
+type cssFrame struct {
+	c     *swt.Composite
+	class string
+}
 
-func (f *glassFrame) HandleEvent(e *swt.Event) {
-	if !gtk.HasStyleClass(f.c.Handle, "gowt-glass") {
+func (f *cssFrame) HandleEvent(e *swt.Event) {
+	if !gtk.HasStyleClass(f.c.Handle, f.class) {
 		return
 	}
 	s := f.c.GetSize()
@@ -122,12 +135,50 @@ func setGlass(c *swt.Composite, on bool) {
 		loadGlassCSS()
 		gtk.AddStyleClass(c.Handle, "gowt-glass")
 		if c.GetDataKey(glassFrameKey) == nil {
-			f := &glassFrame{c}
+			f := &cssFrame{c: c, class: "gowt-glass"}
 			c.SetDataKeyValue(glassFrameKey, f)
 			c.AddListener(swt.Paint, f)
 		}
 	} else {
 		gtk.RemoveStyleClass(c.Handle, "gowt-glass")
+	}
+	c.Redraw()
+}
+
+// paneCardCSS is the card of a pane inset from the window edges: the surface the macOS glass gives,
+// drawn in the theme colours instead, with no blur behind it.
+var paneCardCSS = fmt.Sprintf(`
+.gowt-pane-card {
+	background-color: alpha(@theme_fg_color, 0.03);
+	border: 1px solid alpha(@theme_fg_color, 0.12);
+	border-radius: %dpx;
+}
+`, paneCardRadius)
+
+const paneCardKey = "gowt.pane.card"
+
+var paneCardLoaded bool
+
+func loadPaneCardCSS() {
+	if !paneCardLoaded {
+		paneCardLoaded = true
+		gtk.AddGlobalCSS(paneCardCSS)
+	}
+}
+
+// setPaneCard gives c the card of a pane the layout insets from the window edges.
+func setPaneCard(c *swt.Composite, on bool) {
+	if !on {
+		gtk.RemoveStyleClass(c.Handle, "gowt-pane-card")
+		c.Redraw()
+		return
+	}
+	loadPaneCardCSS()
+	gtk.AddStyleClass(c.Handle, "gowt-pane-card")
+	if c.GetDataKey(paneCardKey) == nil {
+		f := &cssFrame{c: c, class: "gowt-pane-card"}
+		c.SetDataKeyValue(paneCardKey, f)
+		c.AddListener(swt.Paint, f)
 	}
 	c.Redraw()
 }

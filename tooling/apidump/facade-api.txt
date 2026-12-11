@@ -515,6 +515,11 @@ gowt ProgressView.SetVisible(v bool)
 gowt ProgressView.Unwrap() *github.com/haiodo/gowt/swt.ProgressBar
 gowt ProgressView.Value() int
 gowt ProgressView.Visible() bool
+gowt PromptData.Initial field string
+gowt PromptData.Label field string
+gowt PromptData.Multiline field bool
+gowt PromptData.Password field bool
+gowt PromptData.Title field string
 gowt RGB.Alpha(a uint8) RGBA
 gowt RGB.B field uint8
 gowt RGB.G field uint8
@@ -1001,6 +1006,7 @@ gowt Window.OnDispose(f func())
 gowt Window.OnKey(keys string, f func())
 gowt Window.Popover(opts ...Option) *Popover
 gowt Window.PrintDialog(o PrintOptions) (job *PrintJob, ok bool)
+gowt Window.Prompt(d PromptData) (text string, ok bool)
 gowt Window.Relayout()
 gowt Window.RestoreState(data encoding/json.RawMessage) error
 gowt Window.SetBackground(c Paint)
@@ -1290,6 +1296,7 @@ gowt type PrintJob struct
 gowt type PrintOptions struct
 gowt type PrintPage struct
 gowt type ProgressView struct
+gowt type PromptData struct
 gowt type RGB struct
 gowt type RGBA struct
 gowt type Remembered
@@ -1335,6 +1342,22 @@ gowt/icons func Get(a *github.com/haiodo/gowt.App, name string, opts ...Option) 
 gowt/icons func Names() []string
 gowt/icons func Size(points int) Option
 gowt/icons type Option func(*iconConfig)
+gowt/look BarMetrics.BarHeight field int32
+gowt/look BarMetrics.Client field [4]int32
+gowt/look BarMetrics.InspInset field int32
+gowt/look BarMetrics.InspShown field bool
+gowt/look BarMetrics.InspWidth field int32
+gowt/look BarMetrics.SideInset field int32
+gowt/look BarMetrics.SideShown field bool
+gowt/look BarMetrics.SideWidth field int32
+gowt/look BarMetrics.StripWidth field int32
+gowt/look BarMetrics.Top field int32
+gowt/look BarRows.Bar field [4]int32
+gowt/look BarRows.Content field [4]int32
+gowt/look BarRows.Inspector field [4]int32
+gowt/look BarRows.Side field [4]int32
+gowt/look BarRows.Sidebar field [4]int32
+gowt/look BarRows.Strip field [4]int32
 gowt/look Container.AsComposite() *github.com/haiodo/gowt/swt.Composite
 gowt/look ToolbarItem.Center field bool
 gowt/look ToolbarItem.Enabled field github.com/haiodo/gowt/rx.Reader[bool]
@@ -1360,6 +1383,10 @@ gowt/look const BackdropGlass Backdrop = 2
 gowt/look const BackdropNone Backdrop = 0
 gowt/look const BackdropTranslucent Backdrop = 1
 gowt/look const Capsule untyped int = -1
+gowt/look const ToolbarFallback ToolbarKind = 2
+gowt/look const ToolbarNative ToolbarKind = 1
+gowt/look const ToolbarNone ToolbarKind = 0
+gowt/look func BarRowsOf(m BarMetrics) BarRows
 gowt/look func BottomPanelHeight(w *github.com/haiodo/gowt.Window) int
 gowt/look func BottomPanelVisible(w *github.com/haiodo/gowt.Window) bool
 gowt/look func Classic()
@@ -1404,14 +1431,17 @@ gowt/look func SetSidebarVisible(w *github.com/haiodo/gowt.Window, on bool)
 gowt/look func SetSidebarVisibleAnimated(w *github.com/haiodo/gowt.Window, on bool)
 gowt/look func SetSidebarWidth(w *github.com/haiodo/gowt.Window, width int)
 gowt/look func SetTitleVisible(w *github.com/haiodo/gowt.Window, visible bool)
-gowt/look func SetToolbar(w *github.com/haiodo/gowt.Window, items ...ToolbarItem) bool
+gowt/look func SetToolbar(w *github.com/haiodo/gowt.Window, items ...ToolbarItem) ToolbarKind
 gowt/look func SidebarVisible(w *github.com/haiodo/gowt.Window) bool
 gowt/look func SidebarWidth(w *github.com/haiodo/gowt.Window) int
 gowt/look func TitleToolbarHeight(w *github.com/haiodo/gowt.Window) int
 gowt/look func ToolbarItemWidth(w *github.com/haiodo/gowt.Window, id string) int
 gowt/look type Backdrop int
+gowt/look type BarMetrics struct
+gowt/look type BarRows struct
 gowt/look type Container
 gowt/look type ToolbarItem struct
+gowt/look type ToolbarKind int
 gowt/qa Args.Bool(key string) bool
 gowt/qa Args.Decode(key string, v any) error
 gowt/qa Args.Has(key string) bool
@@ -1428,10 +1458,13 @@ gowt/qa Dialog.Buttons field []string
 gowt/qa Dialog.Cancel field bool
 gowt/qa Dialog.Dir field string
 gowt/qa Dialog.Filters field []string
+gowt/qa Dialog.Initial field string
 gowt/qa Dialog.Kind field string
 gowt/qa Dialog.Message field string
 gowt/qa Dialog.Multi field bool
+gowt/qa Dialog.Multiline field bool
 gowt/qa Dialog.Name field string
+gowt/qa Dialog.Password field bool
 gowt/qa Dialog.Reply field any
 gowt/qa Dialog.Save field bool
 gowt/qa Dialog.Title field string
@@ -1590,6 +1623,16 @@ gowt/rx Derived.Get() T
 gowt/rx Derived.Peek() T
 gowt/rx Reader.Get() T
 gowt/rx Reader.Peek() T
+gowt/rx Slice.Append(items ...T)
+gowt/rx Slice.At(i int) T
+gowt/rx Slice.Get() []T
+gowt/rx Slice.Insert(i int, v T)
+gowt/rx Slice.Len() int
+gowt/rx Slice.Peek() []T
+gowt/rx Slice.Remove(i int)
+gowt/rx Slice.Set(items []T)
+gowt/rx Slice.SetAt(i int, v T)
+gowt/rx Slice.Update(f func(items []T))
 gowt/rx State.Get() T
 gowt/rx State.Peek() T
 gowt/rx State.Post(v T)
@@ -1603,6 +1646,7 @@ gowt/rx func Compute[T comparable](fn func() T) *Derived[T]
 gowt/rx func Effect(fn func()) (dispose func())
 gowt/rx func Flush()
 gowt/rx func NewFunc[T any](v T, eq func(a T, b T) bool) *State[T]
+gowt/rx func NewSlice[T any](items []T) *Slice[T]
 gowt/rx func New[T comparable](v T) *State[T]
 gowt/rx func OnCleanup(f func())
 gowt/rx func Pending() int
@@ -1610,6 +1654,7 @@ gowt/rx func Scope(fn func()) (dispose func())
 gowt/rx func Untrack(fn func())
 gowt/rx type Derived struct
 gowt/rx type Reader
+gowt/rx type Slice struct
 gowt/rx type State struct
 gowt/svg func NewImageDataProvider(svg []byte, width int, height int, color string) github.com/haiodo/gowt/swt.ImageDataProvider
 gowt/svg func Recolor(svg []byte, color string) []byte

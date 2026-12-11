@@ -40,6 +40,12 @@ func setGlassGroup(*swt.Composite, float64) {}
 
 func sidebarInset() int32 { return 0 }
 
+func cardTop() int32 { return 0 }
+
+func panesOverlayAvailable() bool { return false }
+
+func setPaneCard(*swt.Composite, bool) {}
+
 func sidebarPadding() int32 { return 0 }
 
 func setSidebarChrome(*swt.Shell, *swt.Composite, *swt.Control) {}

@@ -66,7 +66,7 @@ Facade widget families; the view types end in `View`. SWT widget classes are in
 | Containers (Group, Scroll, Split, Tabs, CTabs, Boundary shells) | `widgets_container.go`, `on.go` | `section_{darwin,other}.go`, `ctabs_look_*` | `layout_test.go`, `ctabs_gui_test.go` | `examples/widgets` |
 | Lists, tables, virtual tables, combos | `widgets_list.go`, `on.go` | `fit_{darwin,linux,other}.go`, `fit_measure.go`, `table_edit_{darwin,other}.go` | `fitcolumns_test.go`, `each_gui_test.go`, `table_edit_gui_test.go`, `qatree_*_gui_test.go` | `example_test.go`, `examples/rows`, `examples/sidebartable`, `cmd/tree`; [view-based-table.md](view-based-table.md) |
 | Tree | `tree.go` | `tree_edit_{darwin,other}.go` | `tree_test.go`, `tree_edit_gui_test.go`, `tree_edit_gui_darwin_test.go` | `cmd/tree`; [widgets.md](widgets.md) |
-| Tool bar, trailing-inside sidebar items and native item metrics | `look/toolbar.go`, `look/look.go` (`ToolbarItem.SidebarTrailing`, `ToolbarItemWidth`), `look/pill.go` (Harness pill segments of the widget bar), `widgets_container.go` (ToolBarView) | `look/toolbar.go` platform sections, `look/look_darwin.go` (`toolbarItemWidth`), `look/pill_tabstop_{windows,other}.go`, `internal/cocoa/*toolbar*` (native NSToolbar items: unbordered image items, Small items with a 12 pt configured symbol image or an 11 pt text button, segmented group capsule) | `look/toolbar_test.go`, `look/toolbar_*_gui_test.go`, `look/toolbar_metrics_gui_darwin_test.go`, `look/small_toolbar_gui_darwin_test.go`, `look/pill*_test.go` | `cmd/gowtdemo`, `examples/panesoverlay`, `examples/rex`; [widgets.md](widgets.md) |
+| Tool bar, trailing-inside sidebar items and native item metrics | `look/toolbar.go` (`BarRowsOf`, `barTop`), `look/look.go` (`ToolbarKind`, `ToolbarItem.SidebarTrailing`, `ToolbarItemWidth`), `look/pill.go` (Harness pill segments of the widget bar), `widgets_container.go` (ToolBarView) | `look/toolbar.go` platform sections, `look/look_darwin.go` (`toolbarItemWidth`), `look/look_linux.go` and `look/look_windows.go` (`setPaneCard`, the pane card of the widget bar), `look/pill_tabstop_{windows,other}.go`, `internal/cocoa/*toolbar*` (native NSToolbar items: unbordered image items, Small items with a 12 pt configured symbol image or an 11 pt text button, segmented group capsule) | `look/toolbar_test.go`, `look/toolbar_rows_test.go` (`TestBarRowsOf`), `look/toolbar_*_gui_test.go`, `look/toolbar_metrics_gui_darwin_test.go`, `look/small_toolbar_gui_darwin_test.go`, `look/pill*_test.go` | `cmd/gowtdemo`, `cmd/glassdemo`, `examples/panesoverlay`, `examples/rex`; [widgets.md](widgets.md) |
 | Text, styled text, search fields, spinners, scales, progress | `widgets_text.go`, `widgets_range.go`, `on.go` | `fieldeditor_*`, `textfit_*`, `scroll_*` | `text_test.go`, `textfit*_test.go`, `sizehint_gui_test.go`, `examples/tempconv/tempconv_gui_test.go` | `examples/widgets`; [widgets.md](widgets.md) |
 | Canvas and drawing widgets | `graphics.go`, `canvaschild.go` | - | `canvassize_test.go` | `examples/gfxcanvas`, `examples/graphics`, `examples/puzzle` |
 | ControlExample (widget zoo on `swt`) | - | - | - | `examples/controlexample`, `cmd/controlexample` |
@@ -75,7 +75,7 @@ Facade widget families; the view types end in `View`. SWT widget classes are in
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
-| Facade dialogs (alert, confirm, prompt, file, folder, color, font, print sheet) | `dialogs.go` | `print_{darwin,linux,windows}.go` | `dialogs_gui_darwin_test.go` (darwin sheets) | `examples/dialogs`; [dialogs-menus.md](dialogs-menus.md) |
+| Facade dialogs (alert, confirm, prompt, file, folder, color, font, print sheet) | `dialogs.go` | `print_{darwin,linux,windows}.go` | `dialogs_gui_darwin_test.go` (darwin sheets), `dialogs_gui_test.go` (`TestPromptScripted`) | `examples/dialogs`; [dialogs-menus.md](dialogs-menus.md) |
 | Facade menus, menu bar, shortcuts | `menu.go` | `menu.go` platform sections | `example_test.go` | [dialogs-menus.md](dialogs-menus.md), `examples/dialogs` |
 | JFace dialogs (MessageDialog, IDs) | `jface/dialogs_idialogconstants.go`, `jface/dialogs_manual.go` | one source | `tests/jfacetests/*` | [jface.md](jface.md) |
 
@@ -137,6 +137,7 @@ Packages: `rx`.
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
 | Signals, derived, effect, batching | `rx/rx.go`, `rx/state.go` | - | `rx/rx_test.go`, `rx/bench_test.go`, `rx/graph_test.go` | [events.md](events.md) |
+| List state `*rx.Slice[T]`: mutations replace the array, one change per call; `Rows` takes it as a `State` | `rx/slice.go` | - | `rx/slice_test.go`, `slice_gui_test.go` (`TestRowsFromSlice`, `TestVirtualTableSlice`, root package) | [events.md](events.md#rows-bound-to-state), [widgets.md](widgets.md#rows-a-bound-table-and-a-virtual-one) |
 | QA read checks | `rx/reads_on.go`, `rx/reads_off.go` | build tag `rxdebug` / `!rxdebug` | `rx/catch_test.go` | [qa.md](qa.md) |
 
 ## SWT

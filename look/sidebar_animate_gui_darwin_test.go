@@ -359,12 +359,11 @@ func TestSidebarToolbarInsideDrag(t *testing.T) {
 				gowt.VBox(gowt.Ref(&content), gowt.Label("body")))
 			look.SetSidebarFullHeight(w, true)
 			look.SetSidebar(w, sidebar, content, 300)
-			ok := look.SetToolbar(w,
+			if look.SetToolbar(w,
 				look.ToolbarItem{Title: "Hide Sidebar", Symbol: "sidebar.left", Sidebar: true,
 					SidebarLead: true, Plain: true, Small: true, ID: "toggle", OnClick: func() {}},
 				look.ToolbarItem{Title: "More", Symbol: "ellipsis", Sidebar: true,
-					Plain: true, Small: true, ID: "more", OnClick: func() {}})
-			if !ok {
+					Plain: true, Small: true, ID: "more", OnClick: func() {}}) != look.ToolbarNative {
 				t.Error("the native toolbar was not installed")
 			}
 			w.SetSize(900, 600)

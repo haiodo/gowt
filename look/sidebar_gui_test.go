@@ -93,7 +93,7 @@ func TestSidebarItemRow(t *testing.T) {
 			w.Add(gowt.VBox(gowt.Ref(&sidebar), gowt.List([]string{"a"})), gowt.VBox(gowt.Ref(&content), gowt.Label("content")))
 			look.SetSidebar(w, sidebar, content, 200)
 			native = look.SetToolbar(w, look.ToolbarItem{Title: "New", Symbol: "plus", Sidebar: true},
-				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up"})
+				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up"}) == look.ToolbarNative
 			w.Show()
 			kids := sidebar.Unwrap().GetChildren()
 			row := kids[0]
@@ -256,7 +256,7 @@ func sidebarWindow(t *testing.T, items []look.ToolbarItem, width int, check func
 				items = []look.ToolbarItem{{Title: "Sidebar", Symbol: "sidebar.left", Sidebar: true},
 					{Title: "Share", Symbol: "square.and.arrow.up"}}
 			}
-			native := look.SetToolbar(w, items...)
+			native := look.SetToolbar(w, items...) == look.ToolbarNative
 			w.SetSize(900, 600)
 			w.Show()
 			app.After(300*time.Millisecond, func() {

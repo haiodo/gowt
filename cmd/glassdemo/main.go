@@ -28,9 +28,9 @@ func main() {
 		toolbar := os.Getenv("GOWT_TOOLBAR") == "1"
 		if toolbar {
 			note := func() { log.Print("toolbar item clicked") }
-			if !look.SetToolbar(w, look.ToolbarItem{Title: "Add", Symbol: "plus", OnClick: note},
+			if kind := look.SetToolbar(w, look.ToolbarItem{Title: "Add", Symbol: "plus", OnClick: note},
 				look.ToolbarItem{Space: true},
-				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up", OnClick: note}) {
+				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up", OnClick: note}); kind != look.ToolbarNative {
 				w.Add(gowt.ToolBar(gowt.Init(func(tb *gowt.ToolBarView) { tb.Item("Add", note) })))
 			}
 			look.SetGlassGroup(w, 4)

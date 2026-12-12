@@ -134,11 +134,12 @@ func cardTop() int32 { return paneCardInset }
 func panesOverlayAvailable() bool { return false }
 
 // setPaneCard gives c the card of a pane inset from the window edges: the fluent surface look.SetGlass
-// draws, without a blur behind it.
+// draws, without a blur behind it, and with the hairline the card of the other ports has.
 func setPaneCard(c *swt.Composite, on bool) {
 	fluent.Glass(c, on)
 	if on {
 		fluent.GlassRadius(c, paneCardRadius)
+		fluent.GlassBorder(&c.Control, true)
 	}
 }
 

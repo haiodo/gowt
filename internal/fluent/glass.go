@@ -110,9 +110,19 @@ func (s *surface) hook() {
 	})
 	d.AddFilter(swt.FocusIn, f)
 	d.AddFilter(swt.FocusOut, f)
+	// The fill of the adopted children is the palette of the moment Glass ran: a theme switch keeps
+	// them white unless they take the new fill.
+	t := newListener(func(*swt.Event) {
+		if s.on {
+			s.adoptChildren()
+			s.redraw()
+		}
+	})
+	d.AddListener(swt.Settings, t)
 	s.c.AddDisposeListener(disposer(func() {
 		d.RemoveFilter(swt.FocusIn, f)
 		d.RemoveFilter(swt.FocusOut, f)
+		d.RemoveListener(swt.Settings, t)
 	}))
 }
 

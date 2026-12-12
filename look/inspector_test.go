@@ -37,20 +37,23 @@ func TestInspectorFrames(t *testing.T) {
 }
 
 func TestInspectorContentFullHeight(t *testing.T) {
+	// in is the card inset of the panes: 7 where a pane is an inset card, 0 on the macOS glass, so the
+	// frames are written through it: the same card on every system, the same numbers.
+	in := inspectorInset()
 	l := &paneLayout{inspectorContentFullHeight: true}
 	p := &pane{l: l, kind: inspectorPane, width: 260}
 	_, ib, ct, sh := p.inspectorFrames(0, 0, 900, 600, 52)
-	if ib != [4]int32{640, 0, 260, 600} {
-		t.Errorf("full-height inspector %v, want the client top and full height", ib)
+	if want := [4]int32{900 - in - 260, 0, 260, 600 - in}; ib != want {
+		t.Errorf("full-height inspector %v, want %v: the client top and the card's bottom edge", ib, want)
 	}
-	_, _, wantCT, wantSH := inspectorFrames(0, 0, 900, 600, 260, 0, 52, sidebarDivider())
+	_, _, wantCT, wantSH := inspectorFrames(0, 0, 900, 600, 260, in, 52, sidebarDivider())
 	if ct != wantCT || sh != wantSH {
 		t.Errorf("content or sash changed with the inspector content: %v %v, want %v %v", ct, sh, wantCT, wantSH)
 	}
 	l.inspectorContentFullHeight = false
 	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)
-	if ib != [4]int32{640, 52, 260, 548} {
-		t.Errorf("default inspector %v, want the toolbar inset", ib)
+	if want := [4]int32{900 - in - 260, 52, 260, 600 - 52 - in}; ib != want {
+		t.Errorf("default inspector %v, want %v: the toolbar inset, ending at the card's bottom edge", ib, want)
 	}
 	l.contentFullHeight = true
 	l.inspectorContentFullHeight = true

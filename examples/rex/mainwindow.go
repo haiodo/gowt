@@ -40,14 +40,22 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	})
 	look.OnSidebarChange(w, func(visible bool, width int) {
 		tab.settle(visible, width)
+		chrome.animating = false
 		chrome.update()
 	})
 	qa.Handle("sidebar-width", func(a qa.Args) error {
+		// A width set cancels the animation of look, which then reports no change.
+		chrome.animating = false
 		look.SetSidebarWidth(w, a.Int("width"))
 		return nil
 	})
 	qa.Handle("rex-size", func(a qa.Args) error {
 		w.SetSize(a.Int("width"), a.Int("height"))
+		return nil
+	})
+	// A small screen cuts the bottom of a tall window, so pixel tests place it before a shot.
+	qa.Handle("rex-origin", func(a qa.Args) error {
+		w.Unwrap().SetLocation(int32(a.Int("x")), int32(a.Int("y")))
 		return nil
 	})
 	qa.HandleValue("sidebar-metrics", func(qa.Args) (any, error) {
@@ -108,10 +116,13 @@ type rexChrome struct {
 	minWidth     int
 	initialWidth int
 	hidden       bool
+	// animating holds the chrome back: look reports every animation frame as a resize.
+	animating bool
 }
 
 func (c *rexChrome) toggle() {
 	c.hidden = !c.hidden
+	c.animating = true
 	look.SetSidebarVisibleAnimated(c.w, !c.hidden)
 	c.update()
 }
@@ -120,17 +131,20 @@ func (c *rexChrome) update() {
 	slots := 0
 	width := 0
 	itemWidth := sidebarItemWidth(c.w)
-	minWidth := sidebarMinWidth(itemWidth)
-	if c.minWidth != minWidth {
-		c.minWidth = minWidth
-		look.SetSidebarMinWidth(c.w, minWidth)
-	}
-	initialWidth := sidebarInitialWidth(itemWidth)
-	if c.initialWidth != initialWidth {
-		previous := c.initialWidth
-		c.initialWidth = initialWidth
-		if look.SidebarWidth(c.w) == previous {
-			look.SetSidebarWidth(c.w, initialWidth)
+	// The width setters of look restart the pane animation, so they wait for its end.
+	if !c.animating {
+		minWidth := sidebarMinWidth(itemWidth)
+		if c.minWidth != minWidth {
+			c.minWidth = minWidth
+			look.SetSidebarMinWidth(c.w, minWidth)
+		}
+		initialWidth := sidebarInitialWidth(itemWidth)
+		if c.initialWidth != initialWidth {
+			previous := c.initialWidth
+			c.initialWidth = initialWidth
+			if look.SidebarWidth(c.w) == previous {
+				look.SetSidebarWidth(c.w, initialWidth)
+			}
 		}
 	}
 	if look.SidebarVisible(c.w) {

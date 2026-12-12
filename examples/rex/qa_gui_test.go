@@ -125,7 +125,7 @@ func TestSidebarStates(t *testing.T) {
 
 	app.State("sidebar-width", "width", 260)
 	app.Settle()
-	app.State("split", "left", 80, "right", 20)
+	narrowSplit(t, app)
 	app.Settle()
 	app.Shot("rex-right-narrow")
 	checkRightPane(t, app)
@@ -141,11 +141,11 @@ func TestSidebarStates(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	app.Settle()
 	collapsed := app.Shot("rex-collapsed")
-	if app.Find(qa.Text("~Show Activity")).Exists() {
+	if visible(app.Find(qa.Text("~Show Activity"))) {
 		t.Errorf("the collapsed toolbar still has the wide items")
 	}
 	for _, id := range []string{"more", "toolbar-eye", "toolbar-command", "toolbar-plus"} {
-		if app.Find(qa.ID(id)).Exists() {
+		if visible(app.Find(qa.ID(id))) {
 			t.Errorf("the hidden sidebar keeps %s", id)
 		}
 	}
@@ -172,7 +172,7 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 	}
 	before := map[string][4]int{}
 	for _, id := range []string{"toggle-sidebar", "toolbar-eye", "toolbar-command", "toolbar-plus", "more"} {
-		if e := app.Find(qa.ID(id)); e.Exists() {
+		if e := app.Find(qa.ID(id)); visible(e) {
 			before[id] = e.Node().Bounds
 		}
 	}
@@ -218,7 +218,7 @@ func TestSidebarHideShowRestoresToolbar(t *testing.T) {
 		}
 		for id, want := range before {
 			e := app.Find(qa.ID(id))
-			if !e.Exists() {
+			if !visible(e) {
 				t.Errorf("Hide -> Show cycle %d lost %s at width 220", cycle, id)
 				continue
 			}
@@ -309,6 +309,25 @@ func checkToolbar(t *testing.T, app *qatest.Client, width int, divider *int) {
 			t.Errorf("width %d: trailing item ends %d points from the sidebar edge, want native padding %d", width, gap, wantGap)
 		}
 	}
+}
+
+// visible tells a shown widget from one the fallback toolbar keeps, hidden, for the wide variant.
+func visible(e *qatest.Element) bool {
+	for _, n := range e.Nodes() {
+		if n.Visible {
+			return true
+		}
+	}
+	return false
+}
+
+// narrowSplit leaves the right pane about 200 points wide, the room its header needs: a fixed
+// percentage splits it too thin on a small screen.
+func narrowSplit(t *testing.T, app *qatest.Client) {
+	t.Helper()
+	width := app.Find(qa.ID("rex-split")).Node().Bounds[2]
+	right := min(50, max(20, 100*200/max(width, 1)))
+	app.State("split", "left", 100-right, "right", right)
 }
 
 func checkMoreInside(t *testing.T, app *qatest.Client) {

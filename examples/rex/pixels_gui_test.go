@@ -154,8 +154,12 @@ func TestCardBorderHugsEdge(t *testing.T) {
 	}
 	app := qatest.App(t)
 	app.Settle()
+	place := windows(t, app)[0]
 	app.State("rex-size", "width", 900, "height", 600)
 	defer app.State("rex-size", "width", 1280, "height", 800)
+	// The bottom edge must stay on the screen: a window placed low loses it under the taskbar.
+	app.State("rex-origin", "x", 0, "y", 0)
+	defer app.State("rex-origin", "x", place[0], "y", place[1])
 	app.Settle()
 	img := shotPNG(t, app.Shot("rex-cards"))
 	panes := app.Find(qa.ID("pane-card")).Nodes()
@@ -180,6 +184,9 @@ func TestCardBorderHugsEdge(t *testing.T) {
 			index = 1
 		}
 		approx := controlRect(panes[index].Bounds, origin, img, win)
+		if approx.Max.Y >= img.Bounds().Dy() || approx.Max.X >= img.Bounds().Dx() {
+			t.Skipf("%s: the %dx%d window does not fit the %dx%d shot", c.name, win[2], win[3], img.Bounds().Dx(), img.Bounds().Dy())
+		}
 		card, ok := borderCardRect(img, approx, border)
 		if !ok || card.Dx() < int(200*s) || card.Dy() < int(200*s) {
 			t.Fatalf("%s: no complete CardBorder near %v, got %v", c.name, approx, card)

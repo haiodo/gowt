@@ -5,7 +5,7 @@ gowt is developed on one Mac, with Windows under Wine and Linux under Xvfb in Do
 ## What you need
 
 - A checkout of this repository: `git clone https://github.com/haiodo/gowt && cd gowt`.
-- Go, the version in the `go` line of [go.mod](../go.mod) (1.27.4).
+- Go, the version in the `go` line of [go.mod](../go.mod) (1.27.5).
 - `git`, so the report can name the commit. Without it the commit field is empty and the run still works.
 - No C compiler, no Java, no `make`, no `bash`: the tool is a Go program and runs the same on every OS.
 - Linux also needs GTK 3 and a desktop session (see below). For the web view tests, WebKitGTK 4.1. Windows: the WebView2 Runtime (preinstalled on Windows 11).

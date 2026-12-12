@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+
+## v0.16.8 (2026-12-11)
+
 - New: `rx.NewSlice(items)` is a `*rx.Slice[T]`, a list state that replaces the stored array on every change: `Get` and `Peek` return a copy, `Len` and `At` read in place, and `Set`, `SetAt`, `Append`, `Insert`, `Remove` and `Update(f)` each notify once, so one call is one change. It is an `rx.Reader[[]T]`, so `gowt.Rows` takes it as it takes a `State` of a slice; a `gowt.VirtualTable` that reads it goes through `gowt.Watch`, which sets the count and calls `Refresh` in one `Batch`, or the materialized rows keep the old text.
 - New: `Window.Prompt(gowt.PromptData{Title, Label, Initial, Password, Multiline})` asks for text in a modal dialog and returns the text with `ok`, false on Cancel, Esc or the window button; `Password` masks the field and `Multiline` keeps Enter for a new line instead of confirming. The QA driver scripts it as the `prompt` kind, whose `qa.Dialog` carries `Initial`, `Password` and `Multiline` and whose reply is the text the app gets.
 - New: `look.BarRowsOf(m look.BarMetrics) look.BarRows` works out the frames of the panes, the content column, the fallback bar and the item rows of the sidebar and inspector cards from plain numbers, without a window, so a layout or a check reads the geometry the bar lays out. `look.ToolbarItemWidth` reports the width of the item's widget in the fallback bar as well, not only the native AppKit item viewer.
@@ -18,6 +21,11 @@
 - Changed: `GOWT_SNAP` only works in a `-tags gowtsnap` build, so a released app never writes a PNG and quits. The screenshot tools in `tooling/` pass the tag.
 - Fixed: `golang.org/x/net` moves from a 2021 pseudo-version to `v0.63.0`, which clears two advisories the old version carried. `golang.org/x/sys v0.50.0` and `golang.org/x/text v0.44.0` come with it.
 - New: `make race`, `make fuzz` and `make vuln` run the race detector, the QA protocol fuzzers and `govulncheck`; CI runs the first two in a `robust` job and the third in a `vuln` job.
+- Fixed: on Windows the card of a `look.SetSidebar` and a `look.SetInspector` pane takes the 1 px hairline `fluent.GlassBorder` draws, the edge the CSS card has on Linux: the pane set 7 points off the window edges and rounded 18 no longer shows its fill without an outline.
+- Fixed: `internal/fluent` gives a field inside a glass surface the fill of the current theme: the adopted children kept the palette of the moment `fluent.Glass` ran, so a `Text` on a card stayed white in a dark window. The surface adopts the children again on `swt.Settings` and redraws.
+- Fixed: `examples/rex` holds its width setters while the sidebar animates: `look.SetSidebarWidth` cancels a running Hide or Show, so the pane stopped where that frame left it. A `rex-origin` QA command places the window, for a pixel check whose bottom edge has to stay on the screen.
+- Changed: the `go` line of `go.mod` asks for Go 1.27.5: the four standard-library findings below it (`GO-2026-7052`, `GO-2026-7051`, `GO-2026-7049`, `GO-2026-7038`) kept the `vuln` job red. `actions/setup-go` reads that file, so no workflow changes with it.
+- Tests: `look`'s inspector frames go through the card inset instead of a hard-coded 0, so they match the 7-point card; the `examples/rex` pixel and QA checks place the window at the screen origin, split the right pane by the room its header needs and count only the visible toolbar items, where a hidden wide variant stayed in the tree; `internal/fluent` adds a Windows check of the field fill across a theme switch.
 
 ## v0.16.7 (2026-12-03)
 

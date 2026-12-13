@@ -31,8 +31,6 @@ type Palette struct {
 	Black    RGB // the colour that tints light surfaces: black on light, white on dark
 }
 
-const darkContentKey = "org.eclipse.swt.internal.win32.useDarkModeExplorerTheme"
-
 var (
 	accentMu    sync.Mutex
 	accentAt    time.Time
@@ -72,9 +70,10 @@ func luminance(c RGB) float64 {
 	return (0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)) / 255
 }
 
-// Current returns the palette for the content of d: dark when look.SetDarkContent turned it on.
+// Current returns the palette for the content of d: dark when look.SetDarkContent or
+// App.SetAppearance turned it on.
 func Current(d *swt.Display) Palette {
-	dark, _ := d.GetData(darkContentKey).(bool)
+	dark := d.DarkContent()
 	p := Palette{Dark: dark, Accent: accent(dark)}
 	if luminance(p.Accent) > 0.6 {
 		p.OnAccent = RGB{0, 0, 0}

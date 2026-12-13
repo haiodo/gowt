@@ -22,6 +22,7 @@ type surface struct {
 	ring   bool
 	hooked bool
 	labels map[uintptr]bool // adopted STATIC children
+	filled map[uintptr]bool // children the surface gave its fill, to give them the new one on a theme switch
 }
 
 var surfaces = map[*swt.Composite]*surface{}
@@ -29,7 +30,7 @@ var surfaces = map[*swt.Composite]*surface{}
 func surfaceOf(c *swt.Composite) *surface {
 	s := surfaces[c]
 	if s == nil {
-		s = &surface{c: c, radius: 12}
+		s = &surface{c: c, radius: 12, filled: map[uintptr]bool{}}
 		surfaces[c] = s
 		c.AddDisposeListener(disposer(func() { delete(surfaces, c) }))
 	}
@@ -136,9 +137,11 @@ func (s *surface) adoptChildren() {
 		for _, ch := range cc.GetChildren() {
 			switch ch.GetName() {
 			case "Text":
+				h := uintptr(ch.Handle)
 				Unframe(ch, s)
-				if !ch.HasCustomBackground() || frames[uintptr(ch.Handle)] != nil {
+				if !ch.HasCustomBackground() || frames[h] != nil || s.filled[h] {
 					ch.SetBackgroundWithColor(col)
+					s.filled[h] = true
 				}
 			case "Label":
 				s.adoptLabel(ch)

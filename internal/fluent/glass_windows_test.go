@@ -43,10 +43,10 @@ func TestGlassFollowsTheme(t *testing.T) {
 	sh := swt.NewShellDisplay(d)
 	c := swt.NewCompositeParentStyle(sh, 0)
 	field := swt.NewText(c, swt.NONE)
-	d.SetData(darkContentKey, false)
+	d.ForceColorScheme(2) // light, the path App.SetAppearance takes
 	Glass(c, true)
 	light := rgb(field.GetBackground())
-	d.SetData(darkContentKey, true)
+	d.ForceColorScheme(1)
 	d.SendEvent(swt.Settings, swt.NewEvent())
 	got, want := rgb(field.GetBackground()), Current(d).Fill
 	if got != want {

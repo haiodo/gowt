@@ -21,6 +21,10 @@ func (this *Display) ForceColorScheme(scheme int32) {
 	}
 }
 
+// DarkContent reports the content theme ForceColorScheme or SetData(darkContentKey) asked for.
+// SetData keeps it in a field of the Display, so GetData does not see it.
+func (this *Display) DarkContent() bool { return this.useDarkModeExplorerTheme }
+
 // FollowSystemTheme is opt-in for plain swt users (gowt.Run calls it). It keeps the title bar of every shell in step with the system app theme (registry
 // AppsUseLightTheme, the same source as DisplayIsSystemDarkTheme): at show and on every SWT.Settings.
 // WM_SETTINGCHANGE already fires SWT.Settings; the content of the window is not themed (needs undocumented uxtheme).

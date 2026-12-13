@@ -72,7 +72,7 @@ func TestInspectorHide(t *testing.T) {
 		look.OnInspectorChange(w, func(visible bool, width int) { changes = append(changes, fmt.Sprint(visible, width)) })
 		r := w.Unwrap().GetClientArea()
 		ib, cb := insp.Unwrap().GetBounds(), content.Unwrap().GetBounds()
-		if !look.InspectorVisible(w) || look.InspectorWidth(w) != 260 || ib.Width != 260 || ib.X+ib.Width != r.X+r.Width {
+		if !look.InspectorVisible(w) || look.InspectorWidth(w) != 260 || ib.Width != 260 || ib.X+ib.Width != r.X+r.Width-paneCardGap() {
 			t.Errorf("start: visible %v, width %d, inspector %v in client area %v", look.InspectorVisible(w), look.InspectorWidth(w), ib, r)
 		}
 		if cb.X+cb.Width > ib.X || cb.X != r.X {
@@ -251,7 +251,7 @@ func TestInspectorWithSidebar(t *testing.T) {
 		s := w.Unwrap()
 		r := s.GetClientArea()
 		sb, cb, ib := side.Unwrap().GetBounds(), content.Unwrap().GetBounds(), insp.Unwrap().GetBounds()
-		if sb.X+sb.Width > cb.X || cb.X+cb.Width > ib.X || ib.X+ib.Width != r.X+r.Width {
+		if sb.X+sb.Width > cb.X || cb.X+cb.Width > ib.X || ib.X+ib.Width != r.X+r.Width-paneCardGap() {
 			t.Errorf("sidebar %v, content %v, inspector %v in %v", sb, cb, ib, r)
 		}
 		trim := s.GetSize().X - r.Width

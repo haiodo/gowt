@@ -15,6 +15,11 @@ func tabSeparator(_ *swt.Display, bg, _ RGB, dark bool) RGB {
 	return overRGB(cocoa.SeparatorRGBA(dark), bg)
 }
 
+// dividerSeparator is NSColor.separatorColor over the sash, the native divider.
+func dividerSeparator(d *swt.Display, bg, fg RGB, dark bool) RGB {
+	return tabSeparator(d, bg, fg, dark)
+}
+
 // glassSeparator is NSColor.separatorColor with its own alpha, for drawing over glass.
 func glassSeparator(_ RGB, dark bool) (RGB, int32) {
 	c := cocoa.SeparatorRGBA(dark)

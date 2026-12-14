@@ -249,7 +249,7 @@ func paintDivider(gc *swt.GC, sash *swt.Control) {
 	fg := rgbOf(sash.GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB())
 	var line *swt.Color
 	if bg := sash.GetBackground(); bg.GetAlpha() == 255 {
-		line = tabSeparator(sash.GetDisplay(), rgbOf(bg.GetRGB()), fg, dark).color()
+		line = dividerSeparator(sash.GetDisplay(), rgbOf(bg.GetRGB()), fg, dark).color()
 	} else {
 		c, alpha := glassSeparator(fg, dark)
 		line = c.color()
@@ -263,6 +263,17 @@ func paintDivider(gc *swt.GC, sash *swt.Control) {
 	} else {
 		gc.DrawLine(s.X/2, 0, s.X/2, s.Y)
 	}
+}
+
+// dividerColor is the WinUI separator over bg: 12% of the theme tint, white on a dark background and
+// black on a light one. The system text colour it mixed in before stays black in the dark theme, where
+// the line took on the background.
+func dividerColor(bg RGB) RGB {
+	tint := RGB{255, 255, 255}
+	if int(bg.R)+int(bg.G)+int(bg.B) > 3*128 {
+		tint = RGB{}
+	}
+	return mixRGB(bg, tint, 0.12)
 }
 
 // SetWeights sets the relative size of each child, one weight per child.

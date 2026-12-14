@@ -10,6 +10,11 @@ func tabSeparator(_ *swt.Display, bg, fg RGB, _ bool) RGB { return mixRGB(bg, fg
 // glassSeparator is tabSeparator as a colour and alpha, for drawing over a background not known here.
 func glassSeparator(fg RGB, _ bool) (RGB, int32) { return fg, 38 }
 
+// dividerSeparator is tabSeparator here, the libadwaita border.
+func dividerSeparator(d *swt.Display, bg, fg RGB, dark bool) RGB {
+	return tabSeparator(d, bg, fg, dark)
+}
+
 // tabAccent is the selection background, which GTK themes set to the accent.
 func tabAccent(d *swt.Display, _ bool) RGB {
 	return rgbOf(d.GetSystemColor(swt.COLOR_LIST_SELECTION).GetRGB())

@@ -2,13 +2,47 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"strings"
 	"time"
 )
+
+type runMetadata struct {
+	Started     string   `json:"started"`
+	Executable  string   `json:"executable"`
+	Args        []string `json:"args"`
+	PID         int      `json:"pid"`
+	Duration    string   `json:"duration"`
+	ExitCode    int      `json:"exit_code"`
+	ExitHex     string   `json:"exit_hex"`
+	GOOS        string   `json:"goos"`
+	GOARCH      string   `json:"goarch"`
+	GOTRACEBACK string   `json:"gotraceback"`
+	GODEBUG     string   `json:"godebug"`
+	GOFLAGS     string   `json:"goflags"`
+}
+
+func isTestBinary(path string) bool {
+	base := filepath.Base(path)
+	if runtime.GOOS == "windows" {
+		return strings.HasSuffix(base, ".test.exe")
+	}
+	return strings.HasSuffix(base, ".test")
+}
+
+func writeMetadata(path string, meta runMetadata) error {
+	data, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(data, '\n'), 0644)
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -27,9 +61,11 @@ func main() {
 	var monitorLog *os.File
 	crashDir := os.Getenv("GOWT_CRASH_DIR")
 	procdump := os.Getenv("GOWT_PROCDUMP")
-	capture := procdump != "" && crashDir != "" && filepath.Base(os.Args[1]) == "look.test.exe"
+	capture := procdump != "" && crashDir != "" && isTestBinary(os.Args[1])
+	var metadataPath string
 	if capture {
 		logPath := filepath.Join(crashDir, fmt.Sprintf("procdump-%d.log", cmd.Process.Pid))
+		metadataPath = filepath.Join(crashDir, fmt.Sprintf("procdump-%d.json", cmd.Process.Pid))
 		logErr := os.MkdirAll(crashDir, 0755)
 		if logErr == nil {
 			monitorLog, logErr = os.Create(logPath)
@@ -38,7 +74,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "testexec: procdump log=%q error=%v\n", logPath, logErr)
 		} else {
 			fmt.Fprintf(os.Stderr, "testexec: procdump log=%q\n", logPath)
-			monitor = exec.Command(procdump, "-accepteula", "-ma", "-e", "-f", "C0000005", "-n", "1", strconv.Itoa(cmd.Process.Pid), crashDir)
+			monitor = exec.Command(procdump, "-accepteula", "-ma", "-e", "-n", "1", strconv.Itoa(cmd.Process.Pid), crashDir)
 			monitor.Stdout, monitor.Stderr = monitorLog, monitorLog
 			if err := monitor.Start(); err != nil {
 				fmt.Fprintf(os.Stderr, "testexec: procdump start error=%v\n", err)
@@ -47,8 +83,9 @@ func main() {
 		}
 	}
 	err := cmd.Wait()
+	duration := time.Since(started)
 	code := cmd.ProcessState.ExitCode()
-	fmt.Fprintf(os.Stderr, "testexec: complete pid=%d duration=%s exit=%d hex=0x%08X error=%v\n", cmd.Process.Pid, time.Since(started), code, uint32(code), err)
+	fmt.Fprintf(os.Stderr, "testexec: complete pid=%d duration=%s exit=%d hex=0x%08X error=%v\n", cmd.Process.Pid, duration, code, uint32(code), err)
 	if monitor != nil {
 		done := make(chan error, 1)
 		go func() { done <- monitor.Wait() }()
@@ -62,6 +99,25 @@ func main() {
 	}
 	if monitorLog != nil {
 		monitorLog.Close()
+	}
+	if capture {
+		meta := runMetadata{
+			Started:     started.UTC().Format(time.RFC3339Nano),
+			Executable:  os.Args[1],
+			Args:        os.Args[2:],
+			PID:         cmd.Process.Pid,
+			Duration:    duration.String(),
+			ExitCode:    code,
+			ExitHex:     fmt.Sprintf("0x%08X", uint32(code)),
+			GOOS:        runtime.GOOS,
+			GOARCH:      runtime.GOARCH,
+			GOTRACEBACK: os.Getenv("GOTRACEBACK"),
+			GODEBUG:     os.Getenv("GODEBUG"),
+			GOFLAGS:     os.Getenv("GOFLAGS"),
+		}
+		if metaErr := writeMetadata(metadataPath, meta); metaErr != nil {
+			fmt.Fprintf(os.Stderr, "testexec: metadata path=%q error=%v\n", metadataPath, metaErr)
+		}
 	}
 	if capture && code != 0 {
 		binary, copyErr := os.ReadFile(os.Args[1])

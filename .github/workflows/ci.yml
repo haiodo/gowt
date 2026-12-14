@@ -14,6 +14,7 @@ permissions:
 
 env:
   CGO_ENABLED: "0"
+  GOTRACEBACK: system
 
 # Five workers: Linux runs every Linux and repository-wide gate; Windows and macOS each run their
 # native build, unit and GUI checks. Gates within a worker share checkout, toolchain and Docker image.
@@ -47,19 +48,6 @@ jobs:
             GOARCH=$arch go build ./... || exit 1
             GOARCH=$arch go vet ./... || exit 1
           done
-      # No GOWT_GUI_TEST yet: tests that open windows skip themselves here.
-      - name: Tests
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdir -p test-logs
-          go test -v -count=1 -timeout 20m ./... 2>&1 | tee test-logs/native.log
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: test-logs-${{ matrix.os }}
-          path: test-logs
-          if-no-files-found: ignore
       - name: Windows crash dumps
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
@@ -87,6 +75,19 @@ jobs:
             [System.Windows.Forms.Screen]::AllScreens | Format-List DeviceName, Bounds, WorkingArea, Primary, BitsPerPixel
             Get-ItemProperty 'HKCU:\Control Panel\Desktop' | Select-Object LogPixels, Win8DpiScaling | Format-List
           } | Out-File -FilePath (Join-Path $dumpFolder 'runner-settings.txt') -Encoding utf8
+      # No GOWT_GUI_TEST yet: tests that open windows skip themselves here.
+      - name: Tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p test-logs
+          go test -v -count=1 -timeout 20m ./... 2>&1 | tee test-logs/native.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-logs-${{ matrix.os }}
+          path: test-logs
+          if-no-files-found: ignore
       - name: Runner settings the GUI tests depend on
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         shell: bash
@@ -110,7 +111,6 @@ jobs:
             echo "GOWT_GUI_TEST=1"
             echo "GOWT_SHOT_TRACE=1"
             echo "GOWT_TRACE_LIFECYCLE=1"
-            echo "GOTRACEBACK=system"
           } >> "$GITHUB_ENV"
           mkdir -p "$art/qa" "$art/pixels" "$art/shots"
       # Packages with GUI tests run serially because they share the desktop and focus.

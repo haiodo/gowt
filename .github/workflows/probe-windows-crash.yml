@@ -1,6 +1,8 @@
 name: probe-windows-crash
 
 on:
+  push:
+    branches: [probe/win-root-crash]
   workflow_dispatch:
 
 permissions:

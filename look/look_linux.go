@@ -11,7 +11,8 @@ func setBackdrop(*swt.Shell, Backdrop) {}
 
 func setRoundedCorners(*swt.Shell, bool) {}
 
-func topInset(*swt.Shell) int { return 0 }
+// topInset is the fallback bar strip the pane cards run under; 0 without a bar.
+func topInset(s *swt.Shell) int { return int(barHeight(s)) }
 
 func setTitleVisible(*swt.Shell, bool) {}
 
@@ -322,13 +323,13 @@ func (f *focusRing) holdsFocus(focus *swt.Control) bool {
 	return false
 }
 
-func sidebarFullHeightAvailable() bool { return false }
+func sidebarFullHeightAvailable() bool { return true }
 
 func inspectorFullHeightAvailable() bool { return false }
 
 func bottomPanelFloatingAvailable() bool { return false }
 
-func contentFullHeightAvailable() bool { return false }
+func contentFullHeightAvailable() bool { return true }
 
 func fullHeightSidebar(*swt.Shell, *swt.Composite, bool) {}
 

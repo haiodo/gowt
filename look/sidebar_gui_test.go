@@ -77,7 +77,7 @@ func TestSidebarKeepsSelectionQuiet(t *testing.T) {
 	}
 }
 
-// Where the toolbar is a bar of gowt widgets, a Sidebar item goes into a row at the top of the
+// Where the toolbar is a bar of gowt widgets, a Sidebar item goes into a row over the top of the
 // sidebar as one pill segment, not into the bar above the content.
 func TestSidebarItemRow(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
@@ -85,21 +85,33 @@ func TestSidebarItemRow(t *testing.T) {
 	}
 	var native bool
 	var items int
-	var rowY, listY, itemX int32
+	var rowY, rowX, rowW, rowH, listY, listH, itemX, cardY, cardX, cardW, stripH int32
 	onMain(func() {
 		err := gowt.Run(func(app *gowt.App) {
 			w := app.Window("sidebar")
 			var sidebar, content *gowt.Panel
-			w.Add(gowt.VBox(gowt.Ref(&sidebar), gowt.List([]string{"a"})), gowt.VBox(gowt.Ref(&content), gowt.Label("content")))
+			w.Add(gowt.VBox(gowt.Ref(&sidebar), gowt.List([]string{"a"}, gowt.Grow())), gowt.VBox(gowt.Ref(&content), gowt.Label("content")))
 			look.SetSidebar(w, sidebar, content, 200)
+			look.SetSidebarFullHeight(w, true)
 			native = look.SetToolbar(w, look.ToolbarItem{Title: "New", Symbol: "plus", Sidebar: true},
 				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up"}) == look.ToolbarNative
 			w.Show()
-			kids := sidebar.Unwrap().GetChildren()
-			row := kids[0]
-			rowY, listY = row.GetBounds().Y, kids[len(kids)-1].GetBounds().Y
-			if c, ok := row.Impl().(*swt.Composite); ok {
-				for _, ch := range c.GetChildren() {
+			stripH = int32(look.TitleToolbarHeight(w))
+			sb := sidebar.Unwrap().GetBounds()
+			cardX, cardY, cardW = sb.X, sb.Y, sb.Width
+			items0 := sidebar.Unwrap().GetChildren()[0].GetBounds()
+			listY, listH = items0.Y, items0.Height
+			for _, c := range w.Unwrap().GetChildren() {
+				p, ok := c.Impl().(*swt.Composite)
+				if !ok || p == sidebar.Unwrap() || p == content.Unwrap() || len(p.GetChildren()) == 0 {
+					continue
+				}
+				b := p.GetBounds()
+				if b.X != sb.X || b.Width != sb.Width {
+					continue
+				}
+				rowX, rowY, rowW, rowH = b.X, b.Y, b.Width, b.Height
+				for _, ch := range p.GetChildren() {
 					if _, ok := ch.Impl().(*swt.Canvas); ok {
 						items++
 						itemX = ch.GetBounds().X
@@ -123,8 +135,17 @@ func TestSidebarItemRow(t *testing.T) {
 	if want := int32(gowt.Scaled(8)); itemX != want {
 		t.Errorf("sidebar command starts at x %d, want the leading padding at %d", itemX, want)
 	}
-	if rowY >= listY {
-		t.Errorf("sidebar row at y %d, not above the list at y %d", rowY, listY)
+	if rowX != cardX || rowY != cardY || rowW != cardW {
+		t.Errorf("sidebar row %d,%d %d wide, want it over the card top at %d,%d %d wide", rowX, rowY, rowW, cardX, cardY, cardW)
+	}
+	if listY != 0 {
+		t.Errorf("sidebar row pushed the list down to y %d", listY)
+	}
+	if listH <= rowH {
+		t.Errorf("sidebar outline is %d high, want it to run under the %d-high row", listH, rowH)
+	}
+	if stripH != cardY+rowH {
+		t.Errorf("TitleToolbarHeight %d, want the card top %d plus the row height %d", stripH, cardY, rowH)
 	}
 }
 
@@ -272,14 +293,70 @@ func sidebarWindow(t *testing.T, items []look.ToolbarItem, width int, check func
 
 // barLead is the first control of the toolbar bar above the content, nil with a native toolbar.
 func barLead(w *gowt.Window, sidebar, content *gowt.Panel) *swt.Control {
+	bar := barPanel(w, sidebar, content)
+	if bar == nil {
+		return nil
+	}
+	return bar.GetChildren()[0]
+}
+
+// barPanel is the content column bar: the widest window child that is not a pane.
+func barPanel(w *gowt.Window, sidebar, content *gowt.Panel) *swt.Composite {
+	var bar *swt.Composite
 	for _, c := range w.Unwrap().GetChildren() {
 		p, ok := c.Impl().(*swt.Composite)
 		if !ok || p == sidebar.Unwrap() || p == content.Unwrap() || len(p.GetChildren()) == 0 {
 			continue
 		}
-		return p.GetChildren()[0]
+		if bar == nil || p.GetBounds().Width > bar.GetBounds().Width {
+			bar = p
+		}
 	}
-	return nil
+	return bar
+}
+
+// TitleToolbarHeight follows the fallback bar through a resize, a pane hide and show and a toolbar
+// rebuild: it stays the height the layout takes off the top of the window.
+func TestTitleToolbarHeightFallback(t *testing.T) {
+	sidebarWindow(t, nil, 220, func(app *gowt.App, w *gowt.Window, sidebar, content *gowt.Panel, native bool) {
+		if native {
+			t.Skip("native toolbar")
+		}
+		match := func(stage string) {
+			t.Helper()
+			bar := barPanel(w, sidebar, content)
+			if bar == nil {
+				t.Fatalf("%s: no bar", stage)
+			}
+			if got, want := int32(look.TitleToolbarHeight(w)), bar.GetBounds().Y+bar.GetBounds().Height; got != want {
+				t.Errorf("%s: TitleToolbarHeight %d, strip bottom %d", stage, got, want)
+			}
+		}
+		match("start")
+		h := look.TitleToolbarHeight(w)
+		if h <= 0 {
+			t.Fatalf("TitleToolbarHeight %d, want the strip height", h)
+		}
+		w.SetSize(1000, 700)
+		app.Flush()
+		match("resize")
+		look.SetSidebarVisible(w, false)
+		app.Flush()
+		match("hidden sidebar")
+		look.SetSidebarVisible(w, true)
+		app.Flush()
+		match("shown sidebar")
+		if look.SetToolbar(w) == look.ToolbarNative {
+			t.Fatal("empty toolbar became native")
+		}
+		app.Flush()
+		if got := look.TitleToolbarHeight(w); got >= h || got <= 0 {
+			t.Errorf("empty toolbar: %d, want below %d and above 0", got, h)
+		}
+		look.SetToolbar(w, look.ToolbarItem{Title: "Sidebar", Symbol: "sidebar.left", Sidebar: true})
+		app.Flush()
+		match("rebuilt toolbar")
+	})
 }
 
 func TestSidebarHide(t *testing.T) {

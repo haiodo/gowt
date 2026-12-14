@@ -66,7 +66,8 @@ func setBackdrop(s *swt.Shell, b Backdrop) {
 	s.SetBackgroundMode(swt.INHERIT_DEFAULT)
 }
 
-func topInset(*swt.Shell) int { return 0 }
+// topInset is the fallback bar strip the pane cards run under; 0 without a bar.
+func topInset(s *swt.Shell) int { return int(barHeight(s)) }
 
 func setTitleVisible(*swt.Shell, bool) {}
 
@@ -179,13 +180,13 @@ func sidebarDivider() int32 { return 4 }
 // startUnfocused does nothing: SWT keeps its choice, the first control.
 func startUnfocused(*swt.Shell) {}
 
-func sidebarFullHeightAvailable() bool { return false }
+func sidebarFullHeightAvailable() bool { return true }
 
 func inspectorFullHeightAvailable() bool { return false }
 
 func bottomPanelFloatingAvailable() bool { return false }
 
-func contentFullHeightAvailable() bool { return false }
+func contentFullHeightAvailable() bool { return true }
 
 func fullHeightSidebar(*swt.Shell, *swt.Composite, bool) {}
 

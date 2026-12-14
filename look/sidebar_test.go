@@ -94,33 +94,42 @@ func TestCustomSidebarMinWidth(t *testing.T) {
 func TestSidebarFullHeightFrames(t *testing.T) {
 	l := &paneLayout{sidebarFullHeight: true}
 	p := &pane{l: l, kind: sidebarPane, width: 220}
-	bg, sb, ct, sh := p.sidebarFrames(10, 20, 900, 600, 52)
-	if bg != [4]int32{10, 20, 220, 600} || sb != bg {
-		t.Fatalf("full-height background %v, sidebar %v", bg, sb)
+	inset := int32(0)
+	if cardTop() > 0 {
+		inset = sidebarInset()
 	}
-	if ct != [4]int32{230 + sidebarDivider(), 72, 680 - sidebarDivider(), 548} || sh[1] != 20 || sh[3] != 600 {
+	bg, sb, ct, sh := p.sidebarFrames(10, 20, 900, 600, 52)
+	wantBG, _, wantCT, _ := sidebarFrames(10, 20, 900, 600, 220, inset, 52, sidebarDivider())
+	if bg != wantBG {
+		t.Fatalf("full-height background %v, want %v", bg, wantBG)
+	}
+	_, wantSB, _, _ := sidebarFrames(10, 20, 900, 600, 220, inset, cardTop(), sidebarDivider())
+	if sb != wantSB {
+		t.Fatalf("full-height sidebar %v, want %v", sb, wantSB)
+	}
+	if ct != wantCT || sh[1] != wantSB[1] || sh[3] != wantSB[3] {
 		t.Fatalf("full-height content %v, sash %v", ct, sh)
 	}
-	if p.floats() || p.inset() != 0 {
-		t.Fatal("full-height sidebar floats")
+	if p.floats() != (inset > 0) || p.inset() != inset {
+		t.Fatalf("full-height sidebar inset %d floats %v", p.inset(), p.floats())
 	}
 	l.overlay = true
-	if p.floats() || p.inset() != 0 {
-		t.Fatal("overlay made full-height sidebar float")
+	if p.inset() != inset || p.floats() != (inset > 0) {
+		t.Fatalf("overlay changed the full-height sidebar inset %d floats %v", p.inset(), p.floats())
 	}
-	// In overlay the flush glass still runs to the window edges, but the children stay below
-	// the toolbar: native scrolls do not scroll under it there.
+	// In overlay the children stay below the toolbar: native scrolls do not scroll under it there.
 	_, sb, _, _ = p.sidebarFrames(10, 20, 900, 600, 52)
-	if sb != [4]int32{10, 72, 220, 548} {
-		t.Fatalf("overlay full-height sidebar %v, want the children below the toolbar", sb)
+	_, wantOverlay, _, _ := sidebarFrames(10, 20, 900, 600, 220, inset, 52, sidebarDivider())
+	wantOverlay[3] -= inset
+	if sb != wantOverlay {
+		t.Fatalf("overlay full-height sidebar %v, want the children below the toolbar %v", sb, wantOverlay)
 	}
 	l.sidebarFullHeight = false
 	gotBG, gotSB, gotCT, gotSH := p.sidebarFrames(10, 20, 900, 600, 52)
-	wantBG, wantSB, wantCT, wantSH := sidebarFrames(10, 20, 900, 600, 220, sidebarInset(), 52, sidebarDivider())
-	if l.overlay { // floating overlay keeps the children off the glass's rounded bottom corners
-		wantSB[3] -= sidebarInset()
-	}
-	if gotBG != wantBG || gotSB != wantSB || gotCT != wantCT || gotSH != wantSH {
+	dInset := sidebarInset()
+	dWantBG, dWantSB, dWantCT, dWantSH := sidebarFrames(10, 20, 900, 600, 220, dInset, 52, sidebarDivider())
+	dWantSB[3] -= dInset
+	if gotBG != dWantBG || gotSB != dWantSB || gotCT != dWantCT || gotSH != dWantSH {
 		t.Fatalf("disabled mode changed default frames: %v %v %v %v", gotBG, gotSB, gotCT, gotSH)
 	}
 }
@@ -134,8 +143,13 @@ func TestSidebarFullHeightHiddenFrames(t *testing.T) {
 	}
 	p.hidden = false
 	_, sb, ct, _ = p.sidebarFrames(10, 20, 100, 10, 52)
-	if sb[3] != 10 || ct[2] != 0 || ct[3] != 0 {
-		t.Fatalf("small full-height window: sidebar %v content %v", sb, ct)
+	inset := int32(0)
+	if cardTop() > 0 {
+		inset = sidebarInset()
+	}
+	_, wantSB, _, _ := sidebarFrames(10, 20, 100, 10, 220, inset, cardTop(), sidebarDivider())
+	if sb != wantSB || ct[2] != 0 || ct[3] != 0 {
+		t.Fatalf("small full-height window: sidebar %v, want %v, content %v", sb, wantSB, ct)
 	}
 }
 

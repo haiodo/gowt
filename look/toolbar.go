@@ -78,6 +78,7 @@ type toolbarBar struct {
 	images     []*swt.Image
 	menuImages []*swt.Image
 	bg         swt.RGB // content colour the bar was styled for
+	sideBG     swt.RGB // sidebar colour the side row was styled for
 	stripBG    swt.RGB // colour the strip was styled for: the inspector's, or the content's while it is hidden
 	line       *swt.Color
 	stripLine  *swt.Color
@@ -271,10 +272,10 @@ func (b *toolbarBar) fill() {
 	}
 	b.newOverflow(p, cells, &b.icons)
 	if len(over) > 0 || len(sideEnd) > 0 {
-		// The row goes first in the sidebar, with commands at the leading edge as in a navigation pane;
-		// a flexible space separates them from the SidebarTrailing and SidebarEnd items at the row's end.
+		// The row is a window child that barTop places over the sidebar card: inside the sidebar
+		// it would be the first child and push the outline down off the card header.
 		n := len(over) + len(sideEnd) + 1
-		side.Add(gowt.Grid(n, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.GrowX(), gowt.Ref(&b.side)))
+		b.w.Add(gowt.Grid(n, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.Ref(&b.side)))
 		b.side.Unwrap().MoveAbove(nil)
 		b.side.Unwrap().SetBackgroundMode(swt.INHERIT_DEFAULT)
 		cells = nil
@@ -754,10 +755,14 @@ func (b *toolbarBar) restyle(force bool) {
 	if p := b.inspectorPane(); b.strip != nil && p.visible() {
 		sbg = *p.c.GetBackground().GetRGB()
 	}
-	if !force && *bg == b.bg && sbg == b.stripBG {
+	sidebg := *bg
+	if b.sidebar != nil {
+		sidebg = *b.sidebar.AsComposite().GetBackground().GetRGB()
+	}
+	if !force && *bg == b.bg && sbg == b.stripBG && sidebg == b.sideBG {
 		return
 	}
-	b.bg, b.stripBG = *bg, sbg
+	b.bg, b.stripBG, b.sideBG = *bg, sbg, sidebg
 	fg := barForeground(*b.w.Unwrap().GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB(), *bg)
 	p := b.panel.Unwrap()
 	p.SetBackgroundWithColor(swt.NewColorRgb(bg))
@@ -769,11 +774,12 @@ func (b *toolbarBar) restyle(force bool) {
 		b.images = append(b.images, set(hexRGB(fg), hexRGB(*blend(*bg, fg, 40)))...)
 	}
 	if b.side != nil {
-		sbg := b.side.Unwrap().GetBackground().GetRGB()
-		sfg := barForeground(*b.w.Unwrap().GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB(), *sbg)
+		sfg := barForeground(*b.w.Unwrap().GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB(), sidebg)
+		b.side.Unwrap().SetBackgroundWithColor(swt.NewColorRgb(&sidebg))
 		for _, set := range b.sideIcons {
-			b.images = append(b.images, set(hexRGB(sfg), hexRGB(*blend(*sbg, sfg, 40)))...)
+			b.images = append(b.images, set(hexRGB(sfg), hexRGB(*blend(sidebg, sfg, 40)))...)
 		}
+		b.side.Unwrap().Redraw()
 	}
 	if b.strip != nil {
 		tfg := barForeground(*b.w.Unwrap().GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB(), sbg)
@@ -821,35 +827,57 @@ func disposeImages(imgs []*swt.Image) {
 	}
 }
 
-// barTop places the bar of s at the top of the content frame ct and its strip of Inspector items at
-// the top of the inspector frame ib, or at the end of the bar where ib is 0 wide (a hidden inspector),
-// and returns the frames left below them.
-func barTop(s *swt.Shell, ct, ib [4]int32) ([4]int32, [4]int32) {
+// barRowFrames places the bar in the content column, the sidebar row in the sidebar column and the
+// strip in the inspector column at rowY, or the strip at the end of the bar when ib is 0 wide.
+func barRowFrames(rowY int32, ct, sb, ib [4]int32, h, stripW int32) (bar, side, strip [4]int32) {
+	h = min(h, ct[3])
+	w := ct[2]
+	if sb[2] > 0 {
+		side = [4]int32{sb[0], rowY, sb[2], min(h, sb[3])}
+	}
+	if ib[2] > 0 {
+		strip = [4]int32{ib[0], rowY, ib[2], min(h, ib[3])}
+	} else if sw := min(stripW, w); sw > 0 {
+		w -= sw
+		strip = [4]int32{ct[0] + w, rowY, sw, h}
+	}
+	bar = [4]int32{ct[0], rowY, w, h}
+	return
+}
+
+// barTop places the fallback bar rows in the top strip; the card frames stay as the layout set them.
+func barTop(s *swt.Shell, rowY int32, sb, ct, ib [4]int32) {
 	b := bars[s]
 	if b == nil || b.panel == nil {
-		return ct, ib
+		return
 	}
-	h := min(b.height(ct[2]), ct[3])
-	w := ct[2]
-	if b.strip != nil {
-		st := b.strip.Unwrap()
-		if ib[2] > 0 {
-			st.SetBounds(ib[0], ib[1], ib[2], h)
-			ib = [4]int32{ib[0], ib[1] + h, ib[2], max(ib[3]-h, 0)}
-		} else {
-			sw := min(st.ComputeSize(swt.DEFAULT, h).X, w)
-			for _, o := range b.overflows {
-				if o.panel == b.strip {
-					sw = min(max(sw, o.required(nil)), w)
-				}
+	h := barHeight(s)
+	stripW := int32(0)
+	if st := b.strip; st != nil && ib[2] <= 0 {
+		stripW = st.Unwrap().ComputeSize(swt.DEFAULT, h).X
+		for _, o := range b.overflows {
+			if o.panel == b.strip {
+				stripW = max(stripW, o.required(nil))
 			}
-			w -= sw
-			st.SetBounds(ct[0]+w, ct[1], sw, h)
 		}
 	}
-	b.panel.Unwrap().SetBounds(ct[0], ct[1], w, h)
+	bar, side, strip := barRowFrames(rowY, ct, sb, ib, h, stripW)
+	if b.side != nil {
+		p := b.side.Unwrap()
+		p.SetVisible(side[2] > 0 && side[3] > 0)
+		if side[2] > 0 && side[3] > 0 {
+			p.SetBounds(side[0], side[1], side[2], side[3])
+		}
+	}
+	if b.strip != nil {
+		st := b.strip.Unwrap()
+		st.SetVisible(strip[2] > 0 && strip[3] > 0)
+		if strip[2] > 0 && strip[3] > 0 {
+			st.SetBounds(strip[0], strip[1], strip[2], strip[3])
+		}
+	}
+	b.panel.Unwrap().SetBounds(bar[0], bar[1], bar[2], bar[3])
 	b.restyle(false)
-	return [4]int32{ct[0], ct[1] + h, ct[2], ct[3] - h}, ib
 }
 
 // height is the height of the bar width points wide, as tall as the strip if that is taller.
@@ -927,24 +955,15 @@ func BarRowsOf(m BarMetrics) BarRows {
 	var sb, ib [4]int32
 	if m.SideShown {
 		var rest [4]int32
-		out.Sidebar, sb, rest, _ = sidebarFrames(r[0], r[1], r[2], r[3], m.SideWidth, m.SideInset, m.Top, sidebarDivider())
+		_, sb, rest, _ = sidebarFrames(r[0], r[1], r[2], r[3], m.SideWidth, m.SideInset, m.Top, sidebarDivider())
+		out.Sidebar = sb
 		ct = rest
 	}
 	if m.InspShown {
-		out.Inspector, ib, ct, _ = inspectorFrames(ct[0], r[1], ct[2], r[3], m.InspWidth, m.InspInset, m.Top, sidebarDivider())
+		_, ib, ct, _ = inspectorFrames(ct[0], r[1], ct[2], r[3], m.InspWidth, m.InspInset, m.Top, sidebarDivider())
+		out.Inspector = ib
 	}
 	out.Content = ct
-	h := min(m.BarHeight, ct[3])
-	w := ct[2]
-	if out.Sidebar[2] > 0 {
-		out.Side = [4]int32{sb[0], sb[1], sb[2], min(h, sb[3])}
-	}
-	if out.Inspector[2] > 0 {
-		out.Strip = [4]int32{ib[0], ib[1], ib[2], min(h, ib[3])}
-	} else if sw := min(m.StripWidth, w); sw > 0 {
-		w -= sw
-		out.Strip = [4]int32{ct[0] + w, ct[1], sw, h}
-	}
-	out.Bar = [4]int32{ct[0], ct[1], w, h}
+	out.Bar, out.Side, out.Strip = barRowFrames(r[1]+m.Top, ct, sb, ib, m.BarHeight, m.StripWidth)
 	return out
 }

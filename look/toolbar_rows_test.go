@@ -104,3 +104,52 @@ func TestBarRowsOfHiddenInspector(t *testing.T) {
 		t.Errorf("bar top %d, want the card inset %d below the window", got.Bar[1], m.Top)
 	}
 }
+
+// TestLayoutFramesMatchBarRowsOf runs the layout frame helpers and BarRowsOf on the same numbers:
+// the pane cards and the bar rows must be the same rectangles.
+func TestLayoutFramesMatchBarRowsOf(t *testing.T) {
+	const x, y, w, h, barH, stripW = int32(0), int32(0), int32(1180), int32(760), int32(44), int32(150)
+	for _, full := range []bool{true, false} {
+		for _, sideShown := range []bool{true, false} {
+			for _, inspShown := range []bool{true, false} {
+				l := &paneLayout{sidebarFullHeight: full, contentFullHeight: full, inspectorContentFullHeight: full}
+				l.side = &pane{l: l, kind: sidebarPane, width: 240, hidden: !sideShown}
+				l.insp = &pane{l: l, kind: inspectorPane, width: 260, hidden: !inspShown}
+				top := cardTop() + barH
+				sb, ct, ib, _, _, _, _ := l.cardFrames(x, y, w, h, top)
+				sideInset := sidebarInset()
+				if full && cardTop() == 0 {
+					sideInset = 0
+				}
+				m := BarMetrics{
+					Client: [4]int32{x, y, w, h}, Top: top, SideWidth: 240, InspWidth: 260,
+					SideInset: sideInset, InspInset: inspectorInset(),
+					SideShown: sideShown, InspShown: inspShown, BarHeight: barH, StripWidth: stripW,
+				}
+				if full {
+					// Full-height cards start at the card inset, their rows at the card top.
+					m.Top = cardTop()
+				}
+				got := BarRowsOf(m)
+				if sideShown && sb != got.Sidebar {
+					t.Errorf("full=%v side=%v insp=%v: layout sidebar %v, BarRowsOf %v", full, sideShown, inspShown, sb, got.Sidebar)
+				}
+				if inspShown && ib != got.Inspector {
+					t.Errorf("full=%v side=%v insp=%v: layout inspector %v, BarRowsOf %v", full, sideShown, inspShown, ib, got.Inspector)
+				}
+				if ct != got.Content {
+					t.Errorf("full=%v side=%v insp=%v: layout content %v, BarRowsOf %v", full, sideShown, inspShown, ct, got.Content)
+				}
+				rowY := y + cardTop()
+				bar, side, strip := barRowFrames(rowY, ct, sb, ib, barH, stripW)
+				if full && (bar != got.Bar || side != got.Side || strip != got.Strip) {
+					t.Errorf("full=%v side=%v insp=%v: rows %v %v %v, BarRowsOf %v %v %v",
+						full, sideShown, inspShown, bar, side, strip, got.Bar, got.Side, got.Strip)
+				}
+				if !full && bar[1]+bar[3] != ct[1] {
+					t.Errorf("full=false side=%v insp=%v: row bottom %d, card top %d", sideShown, inspShown, bar[1]+bar[3], ct[1])
+				}
+			}
+		}
+	}
+}

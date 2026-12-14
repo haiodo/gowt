@@ -43,8 +43,8 @@ func TestInspectorContentFullHeight(t *testing.T) {
 	l := &paneLayout{inspectorContentFullHeight: true}
 	p := &pane{l: l, kind: inspectorPane, width: 260}
 	_, ib, ct, sh := p.inspectorFrames(0, 0, 900, 600, 52)
-	if want := [4]int32{900 - in - 260, 0, 260, 600 - in}; ib != want {
-		t.Errorf("full-height inspector %v, want %v: the client top and the card's bottom edge", ib, want)
+	if want := [4]int32{900 - in - 260, cardTop(), 260, 600 - cardTop() - in}; ib != want {
+		t.Errorf("full-height inspector %v, want %v: the card top and the card's bottom edge", ib, want)
 	}
 	_, _, wantCT, wantSH := inspectorFrames(0, 0, 900, 600, 260, in, 52, sidebarDivider())
 	if ct != wantCT || sh != wantSH {
@@ -58,8 +58,8 @@ func TestInspectorContentFullHeight(t *testing.T) {
 	l.contentFullHeight = true
 	l.inspectorContentFullHeight = true
 	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)
-	if ib[1] != 0 {
-		t.Errorf("content and inspector full height together: inspector y %d", ib[1])
+	if ib[1] != cardTop() {
+		t.Errorf("content and inspector full height together: inspector y %d, want card top %d", ib[1], cardTop())
 	}
 }
 
@@ -213,8 +213,8 @@ func TestPanesOverlayDragLimits(t *testing.T) {
 	}
 }
 
-// The full-height switch drops the pane's floating inset: the sidebar loses it always, the
-// inspector in a panes overlay window (elsewhere it is flush already).
+// The full-height switch reclaims the top strip: the sidebar keeps its card inset, the
+// inspector drops the floating overlay inset and keeps its card inset.
 func TestPaneInsetFullHeight(t *testing.T) {
 	l := &paneLayout{overlay: true}
 	l.side = &pane{l: l, kind: sidebarPane}
@@ -224,11 +224,15 @@ func TestPaneInsetFullHeight(t *testing.T) {
 	}
 	l.inspectorFullHeight = true
 	if got := l.insp.inset(); got != inspectorInset() {
-		t.Errorf("full-height inspector inset %d, want the flush %d", got, inspectorInset())
+		t.Errorf("full-height inspector inset %d, want the card inset %d", got, inspectorInset())
 	}
 	l.sidebarFullHeight = true
-	if got := l.side.inset(); got != 0 {
-		t.Errorf("full-height sidebar inset %d, want 0", got)
+	want := int32(0)
+	if cardTop() > 0 {
+		want = sidebarInset()
+	}
+	if got := l.side.inset(); got != want {
+		t.Errorf("full-height sidebar inset %d, want %d", got, want)
 	}
 }
 

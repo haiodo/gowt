@@ -349,9 +349,8 @@ func SetPanesOverlay(w *gowt.Window, on bool) {
 	}
 }
 
-// SetSidebarFullHeight opts into a flush macOS sidebar: glass to the window edges; a top-aligned
-// native scrolls under the toolbar, the other children stay below it (in overlay, all of them).
-// Call before or after SetSidebar; false restores the default. Other systems ignore it.
+// SetSidebarFullHeight opts into a full-height sidebar: flush glass on macOS whose top-aligned
+// native scrolls under the toolbar, or a card under the fallback row on Windows and Linux.
 func SetSidebarFullHeight(w *gowt.Window, on bool) {
 	on = on && sidebarFullHeightAvailable()
 	s := w.Unwrap()
@@ -365,10 +364,8 @@ func SetSidebarFullHeight(w *gowt.Window, on bool) {
 	}
 }
 
-// SetContentFullHeight opts into a macOS content column that runs to the window's top edge, under the
-// transparent title bar and toolbar, so a bordered card reaches the very top; the sidebar children
-// stay below the strip. Call before or after SetSidebar; false restores the default. Other systems
-// ignore it.
+// SetContentFullHeight lets the content column run under the title bar and toolbar (on Windows and
+// Linux under the fallback row); SetSidebar order free, false restores the default.
 func SetContentFullHeight(w *gowt.Window, on bool) {
 	on = on && contentFullHeightAvailable()
 	s := w.Unwrap()
@@ -391,14 +388,12 @@ func SetTitleVisible(w *gowt.Window, visible bool) {
 	}
 }
 
-// TitleToolbarHeight returns the current height of the title bar and toolbar strip in points on macOS.
-// It reads the native layout at call time, including after SetToolbar, a resize or a pane Show/Hide.
-// It returns 0 on other platforms and where no full-size content strip exists.
-func TitleToolbarHeight(w *gowt.Window) int { return topInset(w.Unwrap()) }
+// TitleToolbarHeight returns the current height of the title bar and toolbar strip in points: the
+// native strip on macOS, the fallback row plus card inset on Windows and Linux; read at call time.
+func TitleToolbarHeight(w *gowt.Window) int { return int(paneTop(w.Unwrap())) }
 
-// SetInspectorContentFullHeight opts into an inspector whose composite starts at the window's top edge,
-// under the title bar and toolbar, like SetContentFullHeight for the central content. Call it before or
-// after SetInspector; false restores the default top inset. Other systems ignore it.
+// SetInspectorContentFullHeight lets the inspector composite start at the window's top edge (on
+// Windows and Linux under the fallback row), like SetContentFullHeight; SetInspector order free.
 func SetInspectorContentFullHeight(w *gowt.Window, on bool) {
 	on = on && contentFullHeightAvailable()
 	s := w.Unwrap()
@@ -1024,6 +1019,10 @@ func (p *pane) inset() int32 {
 		return 0
 	case sidebarPane:
 		if p.l != nil && p.l.sidebarFullHeight {
+			// Flush glass on macOS keeps no inset; carded panes keep their side and foot inset.
+			if cardTop() > 0 {
+				return sidebarInset()
+			}
 			return 0
 		}
 	}
@@ -1221,29 +1220,39 @@ func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) 
 	return pt
 }
 
+// cardFrames splits the client rect into the sidebar, content and inspector card frames; the layout
+// and BarRowsOf share these numbers through the same frame helpers.
+func (l *paneLayout) cardFrames(x, y, w, h, top int32) (sb, ct, ib, sideBG, sideSH, inspBG, inspSH [4]int32) {
+	ct = [4]int32{x, y + top, w, max(h-top, 0)}
+	if p := l.side; p != nil {
+		sideBG, sb, ct, sideSH = p.sidebarFrames(x, y, w, h, top)
+	}
+	if p := l.insp; p != nil {
+		inspBG, ib, ct, inspSH = p.inspectorFrames(ct[0], y, ct[2], h, top)
+	}
+	if l.contentFullHeight && !l.overlay {
+		ct[1] = y + cardTop()
+		ct[3] = max(h-cardTop(), 0)
+	}
+	return
+}
+
 func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 	r := c.GetClientArea()
 	s := c.GetShell()
 	l.fitMin()
 	top := paneTop(s)
-	paneHeight := r.Height
-	ct := [4]int32{r.X, r.Y + top, r.Width, max(r.Height-top, 0)}
+	sb, ct, ib, sideBG, sideSH, inspBG, inspSH := l.cardFrames(r.X, r.Y, r.Width, r.Height, top)
 	if p := l.side; p != nil {
-		bg, sb, rest, sh := p.sidebarFrames(r.X, r.Y, r.Width, paneHeight, top)
 		p.c.SetBounds(sb[0], sb[1], sb[2], sb[3])
-		p.sash.SetBounds(sh[0], sh[1], sh[2], sh[3])
+		p.sash.SetBounds(sideSH[0], sideSH[1], sideSH[2], sideSH[3])
 		p.sash.SetVisible(!p.hidden && !p.animating)
-		syncSidebar(s, p.c, bg, p.hidden)
-		ct = rest
+		syncSidebar(s, p.c, sideBG, p.hidden)
 	}
-	var ib [4]int32
 	if p := l.insp; p != nil {
-		var bg, rest, sh [4]int32
-		bg, ib, rest, sh = p.inspectorFrames(ct[0], r.Y, ct[2], paneHeight, top)
-		p.sash.SetBounds(sh[0], sh[1], sh[2], sh[3])
+		p.sash.SetBounds(inspSH[0], inspSH[1], inspSH[2], inspSH[3])
 		p.sash.SetVisible(!p.hidden && !p.fixed)
-		syncInspector(p.c, bg, p.floats())
-		ct = rest
+		syncInspector(p.c, inspBG, p.floats())
 	}
 	// The central column the floating bottom panel lives in: between the side panes, from the
 	// toolbar to the foot. The content itself spans the whole client area under everything.
@@ -1252,10 +1261,7 @@ func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 		ct = l.overlayFrames([4]int32{r.X, r.Y, r.Width, r.Height})
 		l.content.MoveBelow(nil)
 	}
-	ct, ib = barTop(s, ct, ib)
-	if l.contentFullHeight && !l.overlay {
-		ct = contentFullFrame(ct, r.Y, top)
-	}
+	barTop(s, r.Y+cardTop(), sb, ct, ib)
 	if p := l.insp; p != nil {
 		p.c.SetBounds(ib[0], ib[1], ib[2], ib[3])
 	}
@@ -1403,8 +1409,8 @@ func (p *pane) sidebarFrames(x, y, w, h, top int32) (bg, sb, ct, sh [4]int32) {
 			// scroll under it in overlay, so the composite keeps the default top strip.
 			return
 		}
-		sb[1], sb[3] = y, max(h, 0)
-		sh[1], sh[3] = y, max(h, 0)
+		_, sb, _, _ = sidebarFrames(x, y, w, h, p.shown(), p.inset(), cardTop(), sidebarDivider())
+		sh[1], sh[3] = sb[1], sb[3]
 	}
 	if p.l != nil && p.l.contentFullHeight && !p.l.overlay {
 		sh[0] += sidebarSashContentOffset
@@ -1420,7 +1426,10 @@ func (p *pane) inspectorFrames(x, y, w, h, top int32) (bg, ib, rest, sh [4]int32
 		ib[3] = max(ib[3]-p.inset(), 0)
 	}
 	if p.l != nil && p.l.inspectorContentFullHeight {
-		ib = contentFullFrame(ib, y, top)
+		_, ib, _, _ = inspectorFrames(x, y, w, h, p.shown(), p.inset(), cardTop(), sidebarDivider())
+		if p.l.overlay && p.inset() > 0 {
+			ib[3] = max(ib[3]-p.inset(), 0)
+		}
 	}
 	return
 }

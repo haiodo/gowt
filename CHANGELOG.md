@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.16.9 (2026-12-15)
+
 - Fixed: on Windows and Linux the fallback `look.SetToolbar` rows overlay the top of the pane cards when the panes run full height (`SetSidebarFullHeight`, `SetContentFullHeight`, `SetInspectorContentFullHeight`), so the rows sit in the card headers instead of a band above them; `look.TitleToolbarHeight` reports the fallback row plus the card inset there, the sidebar row is a window child over the card so the outline scrolls under it, and `look.BarRowsOf` shares the row frames with the layout.
 
 ## v0.16.8 (2026-12-11)

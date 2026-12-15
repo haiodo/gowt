@@ -1343,6 +1343,7 @@ gowt/icons func Names() []string
 gowt/icons func Size(points int) Option
 gowt/icons type Option func(*iconConfig)
 gowt/look BarMetrics.BarHeight field int32
+gowt/look BarMetrics.CardTop field int32
 gowt/look BarMetrics.Client field [4]int32
 gowt/look BarMetrics.InspInset field int32
 gowt/look BarMetrics.InspShown field bool
@@ -1351,7 +1352,6 @@ gowt/look BarMetrics.SideInset field int32
 gowt/look BarMetrics.SideShown field bool
 gowt/look BarMetrics.SideWidth field int32
 gowt/look BarMetrics.StripWidth field int32
-gowt/look BarMetrics.Top field int32
 gowt/look BarRows.Bar field [4]int32
 gowt/look BarRows.Content field [4]int32
 gowt/look BarRows.Inspector field [4]int32

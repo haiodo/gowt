@@ -168,10 +168,13 @@ func TestSplitDivider(t *testing.T) {
 			// image width over 400 is no scale; the client area is as wide as the window inside it.
 			scale := float64(lined.img.Bounds().Dx()) / float64(lined.client[2])
 			// The capture starts above the client area: the title bar row changes with the focus, so
-			// only the rows of the sash can hold the hairline.
+			// only the rows of the sash can hold the hairline. On Linux the capture also keeps a few
+			// points of opaque CSD shadow below the client, shifting the predicted sash up; widen the
+			// band enough to include the shadow margin.
 			top := float64(lined.img.Bounds().Dy()) - float64(lined.client[3])*scale
-			from := int(top+float64(lined.sash[1])*scale) - 2
-			to := int(top+float64(lined.sash[1]+lined.sash[3])*scale) + 2
+			pad := 2 + int(6*scale)
+			from := int(top+float64(lined.sash[1])*scale) - pad
+			to := int(top+float64(lined.sash[1]+lined.sash[3])*scale) + pad
 			var rows []int
 			for _, y := range lineRows(plain.img, lined.img, 8, int(float64(lined.sash[2])*scale*0.9)) {
 				if y >= from && y <= to {

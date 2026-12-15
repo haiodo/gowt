@@ -131,6 +131,9 @@ func sidebarInset() int32 { return paneCardInset }
 // edge of their own card.
 func cardTop() int32 { return paneCardInset }
 
+// paneHeaderRows is true: the fallback bar rows sit in the pane card headers.
+func paneHeaderRows() bool { return true }
+
 // panesOverlayAvailable is false: nothing here floats over a content that runs the whole client area.
 func panesOverlayAvailable() bool { return false }
 
@@ -180,13 +183,13 @@ func sidebarDivider() int32 { return 4 }
 // startUnfocused does nothing: SWT keeps its choice, the first control.
 func startUnfocused(*swt.Shell) {}
 
-func sidebarFullHeightAvailable() bool { return true }
+func sidebarFullHeightAvailable() bool { return false }
 
 func inspectorFullHeightAvailable() bool { return false }
 
 func bottomPanelFloatingAvailable() bool { return false }
 
-func contentFullHeightAvailable() bool { return true }
+func contentFullHeightAvailable() bool { return false }
 
 func fullHeightSidebar(*swt.Shell, *swt.Composite, bool) {}
 

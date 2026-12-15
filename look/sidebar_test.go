@@ -124,11 +124,18 @@ func TestSidebarFullHeightFrames(t *testing.T) {
 	if sb != wantOverlay {
 		t.Fatalf("overlay full-height sidebar %v, want the children below the toolbar %v", sb, wantOverlay)
 	}
+	l.overlay = false
 	l.sidebarFullHeight = false
 	gotBG, gotSB, gotCT, gotSH := p.sidebarFrames(10, 20, 900, 600, 52)
+	if paneHeaderRows() {
+		// The flag is a macOS opt-in: disabling it keeps the card frames and the header-row top.
+		if gotBG != wantBG || gotSB != wantSB || gotCT != wantCT || gotSH[1] != wantSB[1] || gotSH[3] != wantSB[3] {
+			t.Fatalf("disabling the flag changed the header layout: %v %v %v %v", gotBG, gotSB, gotCT, gotSH)
+		}
+		return
+	}
 	dInset := sidebarInset()
 	dWantBG, dWantSB, dWantCT, dWantSH := sidebarFrames(10, 20, 900, 600, 220, dInset, 52, sidebarDivider())
-	dWantSB[3] -= dInset
 	if gotBG != dWantBG || gotSB != dWantSB || gotCT != dWantCT || gotSH != dWantSH {
 		t.Fatalf("disabled mode changed default frames: %v %v %v %v", gotBG, gotSB, gotCT, gotSH)
 	}
@@ -162,7 +169,11 @@ func TestContentFullHeightFrames(t *testing.T) {
 	}
 	p := &pane{l: &paneLayout{contentFullHeight: true}, kind: sidebarPane, width: 220}
 	_, _, _, sh := p.sidebarFrames(10, 20, 900, 600, 52)
-	if sh[1] != 20 || sh[3] != 600 {
-		t.Fatalf("content full height sash %v", sh)
+	wantY, wantH := int32(20), int32(600)
+	if paneHeaderRows() {
+		wantY, wantH = 20+cardTop(), 600-cardTop()-sidebarInset()
+	}
+	if sh[1] != wantY || sh[3] != wantH {
+		t.Fatalf("content full height sash %v, want y %d height %d", sh, wantY, wantH)
 	}
 }

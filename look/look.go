@@ -349,10 +349,13 @@ func SetPanesOverlay(w *gowt.Window, on bool) {
 	}
 }
 
-// SetSidebarFullHeight opts into a full-height sidebar: flush glass on macOS whose top-aligned
-// native scrolls under the toolbar, or a card under the fallback row on Windows and Linux.
+// SetSidebarFullHeight opts into a full-height sidebar on macOS: flush glass whose top-aligned
+// native scrolls under the toolbar. It does nothing on other systems; on Windows and Linux the panes
+// are always cards starting at the top card inset, with the fallback bar rows in their headers.
 func SetSidebarFullHeight(w *gowt.Window, on bool) {
-	on = on && sidebarFullHeightAvailable()
+	if !sidebarFullHeightAvailable() {
+		return
+	}
 	s := w.Unwrap()
 	s.SetDataKeyValue("look.sidebarFullHeight", on)
 	if l := layoutOf(w); l != nil {
@@ -364,10 +367,14 @@ func SetSidebarFullHeight(w *gowt.Window, on bool) {
 	}
 }
 
-// SetContentFullHeight lets the content column run under the title bar and toolbar (on Windows and
-// Linux under the fallback row); SetSidebar order free, false restores the default.
+// SetContentFullHeight lets the content column run under the title bar and toolbar on macOS;
+// SetSidebar order free, false restores the default. It does nothing on other systems; on Windows
+// and Linux the content is always a card starting at the top card inset, with the fallback bar row
+// in its header.
 func SetContentFullHeight(w *gowt.Window, on bool) {
-	on = on && contentFullHeightAvailable()
+	if !contentFullHeightAvailable() {
+		return
+	}
 	s := w.Unwrap()
 	s.SetDataKeyValue("look.contentFullHeight", on)
 	if l := layoutOf(w); l != nil {
@@ -392,10 +399,14 @@ func SetTitleVisible(w *gowt.Window, visible bool) {
 // native strip on macOS, the fallback row plus card inset on Windows and Linux; read at call time.
 func TitleToolbarHeight(w *gowt.Window) int { return int(paneTop(w.Unwrap())) }
 
-// SetInspectorContentFullHeight lets the inspector composite start at the window's top edge (on
-// Windows and Linux under the fallback row), like SetContentFullHeight; SetInspector order free.
+// SetInspectorContentFullHeight lets the inspector composite start at the window's top edge on macOS,
+// like SetContentFullHeight; SetInspector order free. It does nothing on other systems; on Windows
+// and Linux the inspector is always a card starting at the top card inset, with the fallback bar row
+// in its header.
 func SetInspectorContentFullHeight(w *gowt.Window, on bool) {
-	on = on && contentFullHeightAvailable()
+	if !contentFullHeightAvailable() {
+		return
+	}
 	s := w.Unwrap()
 	s.SetDataKeyValue("look.inspectorContentFullHeight", on)
 	if l := layoutOf(w); l != nil {
@@ -427,10 +438,13 @@ func SetBottomPanelFloating(w *gowt.Window, on bool) {
 	}
 }
 
-// SetInspectorFullHeight is SetSidebarFullHeight for the inspector: the glass runs flush with the
-// window's top, trailing and bottom edges, no floating inset or corners. False restores the inset.
+// SetInspectorFullHeight is SetSidebarFullHeight for the inspector on macOS: the glass runs flush
+// with the window's top, trailing and bottom edges, no floating inset or corners. False restores
+// the inset. It does nothing on other systems, where the fallback bar layout is the only pane layout.
 func SetInspectorFullHeight(w *gowt.Window, on bool) {
-	on = on && inspectorFullHeightAvailable()
+	if !inspectorFullHeightAvailable() {
+		return
+	}
 	s := w.Unwrap()
 	s.SetDataKeyValue("look.inspectorFullHeight", on)
 	if l := layoutOf(w); l != nil {
@@ -449,7 +463,8 @@ func SetInspectorFullHeight(w *gowt.Window, on bool) {
 // the traffic lights; the window gets full-size content, sidebar children and content start below the
 // title bar and toolbar, and the items and title of SetToolbar start past the sidebar. Older macOS
 // shows a flush sidebar material; Windows and Linux draw the sidebar and the content as cards inset
-// from the window edges, with the SetToolbar items in the header of each. A background on w itself
+// from the window edges and starting at the top card inset, with the SetToolbar items in the header
+// of each. A background on w itself
 // paints over the macOS sidebar glass; colour the content instead.
 //
 // The user resizes the sidebar by dragging its edge, which stops at 88 points. Read and change
@@ -465,7 +480,7 @@ func SetSidebar(w *gowt.Window, sidebar, content Container, width int) {
 	l.side = l.newPane(sb, width, sidebarPane)
 	setSidebarChrome(w.Unwrap(), sb, &l.side.sash.Control)
 	setPaneCard(sb, true)
-	fullHeightSidebar(w.Unwrap(), sb, l.sidebarFullHeight)
+	fullHeightSidebar(w.Unwrap(), sb, l.fullSidebar())
 	padSidebar(sb)
 	b := barOf(w)
 	b.sidebar = sidebar
@@ -493,9 +508,9 @@ func padSidebar(sb *swt.Composite) {
 // running under the toolbar, its children starting below it. Older macOS shows a flush material;
 // Windows a plain panel, Linux a plain panel that takes the window background as its own, so a
 // NoBackground StyledText on it shows the pane rather than the theme's white base. On Windows and
-// Linux the inspector is a card like the sidebar, inset from the window edges. Without a sidebar
-// there, the window also gets full-size content, and the SetToolbar items go in the header of the
-// inspector and of the content.
+// Linux the inspector is a card like the sidebar, inset from the window edges and starting at the
+// top card inset. Without a sidebar there, the window also gets full-size content, and the
+// SetToolbar items go in the header of the inspector and of the content.
 //
 // The user resizes the inspector by dragging its left edge, which stops at 160 points and leaves the
 // content at least 200. Read and change that with InspectorVisible, SetInspectorVisible,
@@ -798,6 +813,19 @@ type paneLayout struct {
 	minSet          bool
 }
 
+// The flags only opt in on macOS; on header-row systems the card layout is the only one.
+func (l *paneLayout) fullSidebar() bool {
+	return paneHeaderRows() || (l != nil && l.sidebarFullHeight)
+}
+
+func (l *paneLayout) fullContent() bool {
+	return paneHeaderRows() || (l != nil && l.contentFullHeight)
+}
+
+func (l *paneLayout) fullInspectorContent() bool {
+	return paneHeaderRows() || (l != nil && l.inspectorContentFullHeight)
+}
+
 type paneKind int
 
 const (
@@ -1018,7 +1046,7 @@ func (p *pane) inset() int32 {
 	case bottomPane:
 		return 0
 	case sidebarPane:
-		if p.l != nil && p.l.sidebarFullHeight {
+		if p.l.fullSidebar() {
 			// Flush glass on macOS keeps no inset; carded panes keep their side and foot inset.
 			if cardTop() > 0 {
 				return sidebarInset()
@@ -1135,7 +1163,7 @@ func (p *pane) HandleEvent(e *swt.Event) {
 			most = p.l.paneLimit(p, r.Width)
 		default:
 			x := e.X - r.X
-			if p.l != nil && p.l.contentFullHeight && !p.l.overlay {
+			if p.l.fullContent() && (p.l == nil || !p.l.overlay) {
 				x -= sidebarSashContentOffset
 			}
 			want = sidebarWidthAt(x, p.inset(), div)
@@ -1208,7 +1236,7 @@ func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) 
 		}
 	}
 	pt := swt.NewPoint(l.requiredWidth(w), top+h)
-	if l.contentFullHeight || l.inspectorContentFullHeight {
+	if l.fullContent() || l.fullInspectorContent() {
 		pt.Y = h
 	}
 	if wHint != swt.DEFAULT {
@@ -1230,7 +1258,7 @@ func (l *paneLayout) cardFrames(x, y, w, h, top int32) (sb, ct, ib, sideBG, side
 	if p := l.insp; p != nil {
 		inspBG, ib, ct, inspSH = p.inspectorFrames(ct[0], y, ct[2], h, top)
 	}
-	if l.contentFullHeight && !l.overlay {
+	if l.fullContent() && !l.overlay {
 		ct[1] = y + cardTop()
 		ct[3] = max(h-cardTop(), 0)
 	}
@@ -1302,7 +1330,7 @@ func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 		s.Redraw()
 	}
 	if l.side != nil {
-		syncSidebarScrollUnderToolbar(l.side.c, l.sidebarFullHeight)
+		syncSidebarScrollUnderToolbar(l.side.c, l.fullSidebar())
 	}
 	l.fitMinSize()
 }
@@ -1400,11 +1428,11 @@ func (p *pane) sidebarFrames(x, y, w, h, top int32) (bg, sb, ct, sh [4]int32) {
 		// floating glass rounds all four corners: keep the children off its bottom corners
 		sb[3] = max(sb[3]-p.inset(), 0)
 	}
-	if p.l != nil && p.l.contentFullHeight {
+	if p.l.fullContent() {
 		sh[1], sh[3] = y, max(h, 0)
 	}
-	if p.l != nil && p.l.sidebarFullHeight {
-		if p.l.overlay {
+	if p.l.fullSidebar() {
+		if p.l != nil && p.l.overlay {
 			// Flush glass, but the children stay below the toolbar: native scrolls do not
 			// scroll under it in overlay, so the composite keeps the default top strip.
 			return
@@ -1412,7 +1440,7 @@ func (p *pane) sidebarFrames(x, y, w, h, top int32) (bg, sb, ct, sh [4]int32) {
 		_, sb, _, _ = sidebarFrames(x, y, w, h, p.shown(), p.inset(), cardTop(), sidebarDivider())
 		sh[1], sh[3] = sb[1], sb[3]
 	}
-	if p.l != nil && p.l.contentFullHeight && !p.l.overlay {
+	if p.l.fullContent() && (p.l == nil || !p.l.overlay) {
 		sh[0] += sidebarSashContentOffset
 	}
 	return
@@ -1425,9 +1453,9 @@ func (p *pane) inspectorFrames(x, y, w, h, top int32) (bg, ib, rest, sh [4]int32
 	if p.l != nil && p.l.overlay && p.inset() > 0 {
 		ib[3] = max(ib[3]-p.inset(), 0)
 	}
-	if p.l != nil && p.l.inspectorContentFullHeight {
+	if p.l.fullInspectorContent() {
 		_, ib, _, _ = inspectorFrames(x, y, w, h, p.shown(), p.inset(), cardTop(), sidebarDivider())
-		if p.l.overlay && p.inset() > 0 {
+		if p.l != nil && p.l.overlay && p.inset() > 0 {
 			ib[3] = max(ib[3]-p.inset(), 0)
 		}
 	}

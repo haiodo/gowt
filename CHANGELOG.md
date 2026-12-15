@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: on Windows and Linux the `look.SetSidebar` and `look.SetInspector` cards always start at the 7-point top card inset and the fallback `look.SetToolbar` rows sit in their headers; `look.SetSidebarFullHeight`, `look.SetContentFullHeight`, `look.SetInspectorContentFullHeight` and `look.SetInspectorFullHeight` are macOS-only no-ops there, and no call is needed to put the rows over the cards. Breaking change: `look.BarMetrics.Top` is renamed `CardTop` and names the top of the cards, the y of the toolbar rows.
+- New: `examples/syntax` highlights Go source in a `StyledText` with line numbers, `examples/brush` paints freehand strokes on a `Canvas` with size, opacity, colour, grid and undo, `examples/large-text` opens a 50,000-line document with a Go to line field and caret status, and `examples/fps` animates a gfx load scene with an FPS and frame-time HUD over it.
+- Tests: `TestSplitDivider` accepts the opaque CSD shadow margin of the Linux window capture, so the hairline band check passes on the Docker stand as well as macOS and Windows.
+
 ## v0.16.9 (2026-12-15)
 
 - Fixed: on Windows and Linux the fallback `look.SetToolbar` rows overlay the top of the pane cards when the panes run full height (`SetSidebarFullHeight`, `SetContentFullHeight`, `SetInspectorContentFullHeight`), so the rows sit in the card headers instead of a band above them; `look.TitleToolbarHeight` reports the fallback row plus the card inset there, the sidebar row is a window child over the card so the outline scrolls under it, and `look.BarRowsOf` shares the row frames with the layout.

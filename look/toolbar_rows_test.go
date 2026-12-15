@@ -8,7 +8,7 @@ import "testing"
 func TestBarRowsOf(t *testing.T) {
 	m := BarMetrics{
 		Client:     [4]int32{0, 0, 1180, 760},
-		Top:        paneCardInset,
+		CardTop:    paneCardInset,
 		SideWidth:  240,
 		InspWidth:  260,
 		SideInset:  paneCardInset,
@@ -70,7 +70,7 @@ func TestBarRowsOf(t *testing.T) {
 func TestBarRowsOfHiddenInspector(t *testing.T) {
 	m := BarMetrics{
 		Client:     [4]int32{0, 0, 1000, 700},
-		Top:        paneCardInset,
+		CardTop:    paneCardInset,
 		SideWidth:  200,
 		SideInset:  paneCardInset,
 		InspInset:  paneCardInset,
@@ -100,8 +100,8 @@ func TestBarRowsOfHiddenInspector(t *testing.T) {
 	if got.Content[0] != m.Client[0] || got.Content[2] != m.Client[2] {
 		t.Errorf("content %v, want the whole width of the client %v", got.Content, m.Client)
 	}
-	if got.Bar[1] != m.Client[1]+m.Top {
-		t.Errorf("bar top %d, want the card inset %d below the window", got.Bar[1], m.Top)
+	if got.Bar[1] != m.Client[1]+m.CardTop {
+		t.Errorf("bar top %d, want the card inset %d below the window", got.Bar[1], m.CardTop)
 	}
 }
 
@@ -109,47 +109,81 @@ func TestBarRowsOfHiddenInspector(t *testing.T) {
 // the pane cards and the bar rows must be the same rectangles.
 func TestLayoutFramesMatchBarRowsOf(t *testing.T) {
 	const x, y, w, h, barH, stripW = int32(0), int32(0), int32(1180), int32(760), int32(44), int32(150)
-	for _, full := range []bool{true, false} {
-		for _, sideShown := range []bool{true, false} {
-			for _, inspShown := range []bool{true, false} {
-				l := &paneLayout{sidebarFullHeight: full, contentFullHeight: full, inspectorContentFullHeight: full}
-				l.side = &pane{l: l, kind: sidebarPane, width: 240, hidden: !sideShown}
-				l.insp = &pane{l: l, kind: inspectorPane, width: 260, hidden: !inspShown}
-				top := cardTop() + barH
-				sb, ct, ib, _, _, _, _ := l.cardFrames(x, y, w, h, top)
-				sideInset := sidebarInset()
-				if full && cardTop() == 0 {
-					sideInset = 0
-				}
-				m := BarMetrics{
-					Client: [4]int32{x, y, w, h}, Top: top, SideWidth: 240, InspWidth: 260,
-					SideInset: sideInset, InspInset: inspectorInset(),
-					SideShown: sideShown, InspShown: inspShown, BarHeight: barH, StripWidth: stripW,
-				}
-				if full {
-					// Full-height cards start at the card inset, their rows at the card top.
-					m.Top = cardTop()
-				}
-				got := BarRowsOf(m)
-				if sideShown && sb != got.Sidebar {
-					t.Errorf("full=%v side=%v insp=%v: layout sidebar %v, BarRowsOf %v", full, sideShown, inspShown, sb, got.Sidebar)
-				}
-				if inspShown && ib != got.Inspector {
-					t.Errorf("full=%v side=%v insp=%v: layout inspector %v, BarRowsOf %v", full, sideShown, inspShown, ib, got.Inspector)
-				}
-				if ct != got.Content {
-					t.Errorf("full=%v side=%v insp=%v: layout content %v, BarRowsOf %v", full, sideShown, inspShown, ct, got.Content)
-				}
-				rowY := y + cardTop()
-				bar, side, strip := barRowFrames(rowY, ct, sb, ib, barH, stripW)
-				if full && (bar != got.Bar || side != got.Side || strip != got.Strip) {
-					t.Errorf("full=%v side=%v insp=%v: rows %v %v %v, BarRowsOf %v %v %v",
-						full, sideShown, inspShown, bar, side, strip, got.Bar, got.Side, got.Strip)
-				}
-				if !full && bar[1]+bar[3] != ct[1] {
-					t.Errorf("full=false side=%v insp=%v: row bottom %d, card top %d", sideShown, inspShown, bar[1]+bar[3], ct[1])
-				}
+	for _, sideShown := range []bool{true, false} {
+		for _, inspShown := range []bool{true, false} {
+			l := &paneLayout{}
+			l.side = &pane{l: l, kind: sidebarPane, width: 240, hidden: !sideShown}
+			l.insp = &pane{l: l, kind: inspectorPane, width: 260, hidden: !inspShown}
+			top := cardTop() + barH
+			sb, ct, ib, _, _, _, _ := l.cardFrames(x, y, w, h, top)
+			cardTopY := top
+			if paneHeaderRows() {
+				cardTopY = cardTop()
+			}
+			m := BarMetrics{
+				Client: [4]int32{x, y, w, h}, CardTop: cardTopY, SideWidth: 240, InspWidth: 260,
+				SideInset: sidebarInset(), InspInset: inspectorInset(),
+				SideShown: sideShown, InspShown: inspShown, BarHeight: barH, StripWidth: stripW,
+			}
+			got := BarRowsOf(m)
+			if sideShown && sb != got.Sidebar {
+				t.Errorf("side=%v insp=%v: layout sidebar %v, BarRowsOf %v", sideShown, inspShown, sb, got.Sidebar)
+			}
+			if inspShown && ib != got.Inspector {
+				t.Errorf("side=%v insp=%v: layout inspector %v, BarRowsOf %v", sideShown, inspShown, ib, got.Inspector)
+			}
+			if ct != got.Content {
+				t.Errorf("side=%v insp=%v: layout content %v, BarRowsOf %v", sideShown, inspShown, ct, got.Content)
+			}
+			if !paneHeaderRows() {
+				continue
+			}
+			rowY := y + cardTop()
+			bar, side, strip := barRowFrames(rowY, ct, sb, ib, barH, stripW)
+			if bar != got.Bar || side != got.Side || strip != got.Strip {
+				t.Errorf("side=%v insp=%v: rows %v %v %v, BarRowsOf %v %v %v",
+					sideShown, inspShown, bar, side, strip, got.Bar, got.Side, got.Strip)
+			}
+			if sideShown && got.Side[1] != got.Sidebar[1] {
+				t.Errorf("side=%v insp=%v: side row y %d, want the sidebar card top %d", sideShown, inspShown, got.Side[1], got.Sidebar[1])
+			}
+			if inspShown && got.Strip[1] != got.Inspector[1] {
+				t.Errorf("side=%v insp=%v: strip y %d, want the inspector card top %d", sideShown, inspShown, got.Strip[1], got.Inspector[1])
+			}
+			if got.Bar[1] != got.Content[1] || got.Bar[1] != y+cardTop() {
+				t.Errorf("side=%v insp=%v: bar y %d, want the card top %d (content card %d)",
+					sideShown, inspShown, got.Bar[1], y+cardTop(), got.Content[1])
 			}
 		}
+	}
+}
+
+// TestDefaultLayoutHeaderCards pins the only layout on the header-row systems: a zero-value
+// paneLayout uses header rows and starts its cards at cardTop, without the macOS flags.
+func TestDefaultLayoutHeaderCards(t *testing.T) {
+	var none *paneLayout
+	if got := none.fullSidebar(); got != paneHeaderRows() {
+		t.Errorf("nil layout fullSidebar %v, want %v", got, paneHeaderRows())
+	}
+	if got := none.fullContent(); got != paneHeaderRows() {
+		t.Errorf("nil layout fullContent %v, want %v", got, paneHeaderRows())
+	}
+	if got := none.fullInspectorContent(); got != paneHeaderRows() {
+		t.Errorf("nil layout fullInspectorContent %v, want %v", got, paneHeaderRows())
+	}
+	l := &paneLayout{}
+	if l.fullSidebar() != paneHeaderRows() || l.fullContent() != paneHeaderRows() || l.fullInspectorContent() != paneHeaderRows() {
+		t.Fatalf("zero layout: fullSidebar %v fullContent %v fullInspectorContent %v, want %v",
+			l.fullSidebar(), l.fullContent(), l.fullInspectorContent(), paneHeaderRows())
+	}
+	if !paneHeaderRows() {
+		return
+	}
+	const x, y, w, h, barH = int32(0), int32(0), int32(1180), int32(760), int32(44)
+	l.side = &pane{l: l, kind: sidebarPane, width: 240}
+	l.insp = &pane{l: l, kind: inspectorPane, width: 260}
+	sb, ct, ib, _, _, _, _ := l.cardFrames(x, y, w, h, cardTop()+barH)
+	if sb[1] != y+cardTop() || ct[1] != y+cardTop() || ib[1] != y+cardTop() {
+		t.Errorf("card tops: sidebar %d, content %d, inspector %d, want cardTop %d", sb[1], ct[1], ib[1], y+cardTop())
 	}
 }

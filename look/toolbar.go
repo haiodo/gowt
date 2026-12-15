@@ -915,13 +915,14 @@ func (b *toolbarBar) itemWidth(id string) int {
 	return 0
 }
 
-// BarMetrics are the numbers BarRowsOf needs from the layout: the client area of the window, the strip
-// the panes start below, the widths and insets of the two panes, and the heights of the rows.
+// BarMetrics are the numbers BarRowsOf needs from the layout: the client area of the window, the top
+// of the pane cards, the widths and insets of the two panes, and the heights of the rows.
 type BarMetrics struct {
 	// Client is the client area of the window: x, y, width, height.
 	Client [4]int32
-	// Top is the strip above the panes: the title bar and toolbar, plus the inset of the pane cards.
-	Top int32
+	// CardTop is the top of the pane cards relative to Client[1]: the card inset. The SetToolbar rows
+	// start at the same y, in the cards' headers.
+	CardTop int32
 	// SideWidth and InspWidth are the widths of the panes, 0 for a hidden one.
 	SideWidth, InspWidth int32
 	// SideInset and InspInset are the gaps between the panes and the window edges.
@@ -950,20 +951,20 @@ type BarRows struct {
 // the bar while it is hidden, so StripWidth 0 means no Inspector items.
 func BarRowsOf(m BarMetrics) BarRows {
 	r := m.Client
-	ct := [4]int32{r[0], r[1] + m.Top, r[2], max(r[3]-m.Top, 0)}
+	ct := [4]int32{r[0], r[1] + m.CardTop, r[2], max(r[3]-m.CardTop, 0)}
 	var out BarRows
 	var sb, ib [4]int32
 	if m.SideShown {
 		var rest [4]int32
-		_, sb, rest, _ = sidebarFrames(r[0], r[1], r[2], r[3], m.SideWidth, m.SideInset, m.Top, sidebarDivider())
+		_, sb, rest, _ = sidebarFrames(r[0], r[1], r[2], r[3], m.SideWidth, m.SideInset, m.CardTop, sidebarDivider())
 		out.Sidebar = sb
 		ct = rest
 	}
 	if m.InspShown {
-		_, ib, ct, _ = inspectorFrames(ct[0], r[1], ct[2], r[3], m.InspWidth, m.InspInset, m.Top, sidebarDivider())
+		_, ib, ct, _ = inspectorFrames(ct[0], r[1], ct[2], r[3], m.InspWidth, m.InspInset, m.CardTop, sidebarDivider())
 		out.Inspector = ib
 	}
 	out.Content = ct
-	out.Bar, out.Side, out.Strip = barRowFrames(r[1]+m.Top, ct, sb, ib, m.BarHeight, m.StripWidth)
+	out.Bar, out.Side, out.Strip = barRowFrames(r[1]+m.CardTop, ct, sb, ib, m.BarHeight, m.StripWidth)
 	return out
 }

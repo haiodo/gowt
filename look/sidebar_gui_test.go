@@ -92,7 +92,6 @@ func TestSidebarItemRow(t *testing.T) {
 			var sidebar, content *gowt.Panel
 			w.Add(gowt.VBox(gowt.Ref(&sidebar), gowt.List([]string{"a"}, gowt.Grow())), gowt.VBox(gowt.Ref(&content), gowt.Label("content")))
 			look.SetSidebar(w, sidebar, content, 200)
-			look.SetSidebarFullHeight(w, true)
 			native = look.SetToolbar(w, look.ToolbarItem{Title: "New", Symbol: "plus", Sidebar: true},
 				look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up"}) == look.ToolbarNative
 			w.Show()

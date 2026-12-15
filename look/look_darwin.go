@@ -375,6 +375,9 @@ func sidebarInset() int32 {
 // that runs above its glass is deliberate here.
 func cardTop() int32 { return 0 }
 
+// paneHeaderRows is false: macOS panes use the native toolbar or the full-height opt-ins.
+func paneHeaderRows() bool { return false }
+
 // panesOverlayAvailable is true with the glass: the panes float over a content that runs the whole
 // client area only where they are glass.
 func panesOverlayAvailable() bool { return cocoa.GlassAvailable() }

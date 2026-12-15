@@ -42,6 +42,9 @@ func sidebarInset() int32 { return 0 }
 
 func cardTop() int32 { return 0 }
 
+// paneHeaderRows is false: there is no fallback bar to put in a pane header.
+func paneHeaderRows() bool { return false }
+
 func panesOverlayAvailable() bool { return false }
 
 func setPaneCard(*swt.Composite, bool) {}

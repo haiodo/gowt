@@ -52,7 +52,12 @@ func TestInspectorContentFullHeight(t *testing.T) {
 	}
 	l.inspectorContentFullHeight = false
 	_, ib, _, _ = p.inspectorFrames(0, 0, 900, 600, 52)
-	if want := [4]int32{900 - in - 260, 52, 260, 600 - 52 - in}; ib != want {
+	if paneHeaderRows() {
+		// The flag is a macOS opt-in: the inspector card keeps starting at cardTop without it.
+		if want := [4]int32{900 - in - 260, cardTop(), 260, 600 - cardTop() - in}; ib != want {
+			t.Errorf("inspector without the flag %v, want %v: the card top", ib, want)
+		}
+	} else if want := [4]int32{900 - in - 260, 52, 260, 600 - 52 - in}; ib != want {
 		t.Errorf("default inspector %v, want %v: the toolbar inset, ending at the card's bottom edge", ib, want)
 	}
 	l.contentFullHeight = true

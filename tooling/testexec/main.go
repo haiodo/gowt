@@ -44,6 +44,10 @@ func writeMetadata(path string, meta runMetadata) error {
 	return os.WriteFile(path, append(data, '\n'), 0644)
 }
 
+func procdumpArgs(pid int, crashDir string) []string {
+	return []string{"-accepteula", "-ma", "-e", "1", "-f", "C0000005", "-n", "1", strconv.Itoa(pid), crashDir}
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "testexec: missing executable")
@@ -52,16 +56,24 @@ func main() {
 	cmd := exec.Command(os.Args[1], os.Args[2:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	started := time.Now()
+	crashDir := os.Getenv("GOWT_CRASH_DIR")
+	procdump := os.Getenv("GOWT_PROCDUMP")
+	capture := procdump != "" && crashDir != "" && isTestBinary(os.Args[1])
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "testexec: start executable=%q args=%q error=%v\n", os.Args[1], os.Args[2:], err)
 		os.Exit(1)
 	}
+	var pause *processPause
+	if capture {
+		var suspendErr error
+		pause, suspendErr = suspendProcess(cmd.Process.Pid)
+		if suspendErr != nil {
+			fmt.Fprintf(os.Stderr, "testexec: suspend pid=%d error=%v\n", cmd.Process.Pid, suspendErr)
+		}
+	}
 	fmt.Fprintf(os.Stderr, "testexec: start pid=%d executable=%q args=%q\n", cmd.Process.Pid, os.Args[1], os.Args[2:])
 	var monitor *exec.Cmd
 	var monitorLog *os.File
-	crashDir := os.Getenv("GOWT_CRASH_DIR")
-	procdump := os.Getenv("GOWT_PROCDUMP")
-	capture := procdump != "" && crashDir != "" && isTestBinary(os.Args[1])
 	var metadataPath string
 	if capture {
 		logPath := filepath.Join(crashDir, fmt.Sprintf("procdump-%d.log", cmd.Process.Pid))
@@ -74,11 +86,21 @@ func main() {
 			fmt.Fprintf(os.Stderr, "testexec: procdump log=%q error=%v\n", logPath, logErr)
 		} else {
 			fmt.Fprintf(os.Stderr, "testexec: procdump log=%q\n", logPath)
-			monitor = exec.Command(procdump, "-accepteula", "-ma", "-e", "-n", "1", strconv.Itoa(cmd.Process.Pid), crashDir)
+			monitor = exec.Command(procdump, procdumpArgs(cmd.Process.Pid, crashDir)...)
 			monitor.Stdout, monitor.Stderr = monitorLog, monitorLog
 			if err := monitor.Start(); err != nil {
 				fmt.Fprintf(os.Stderr, "testexec: procdump start error=%v\n", err)
 				monitor = nil
+			}
+		}
+		if pause != nil {
+			if monitor != nil {
+				if waitErr := pause.waitDebugger(3 * time.Second); waitErr != nil {
+					fmt.Fprintf(os.Stderr, "testexec: debugger wait pid=%d error=%v\n", cmd.Process.Pid, waitErr)
+				}
+			}
+			if resumeErr := pause.resume(); resumeErr != nil {
+				fmt.Fprintf(os.Stderr, "testexec: resume pid=%d error=%v\n", cmd.Process.Pid, resumeErr)
 			}
 		}
 	}

@@ -105,7 +105,7 @@ func TestProcDump(t *testing.T) {
 				return
 			}
 			log, err := os.ReadFile(logs[0])
-			want := fmt.Sprintf("args=%q", []string{"-accepteula", "-ma", "-e", "-n", "1", pid, crashDir})
+			want := fmt.Sprintf("args=%q", []string{"-accepteula", "-ma", "-e", "1", "-f", "C0000005", "-n", "1", pid, crashDir})
 			if err != nil || !strings.Contains(string(log), want) || !strings.Contains(string(log), "monitor stderr") {
 				t.Fatalf("monitor output: %v\n%s", err, log)
 			}
@@ -168,6 +168,14 @@ func TestTestexec(t *testing.T) {
 	cmd := exec.Command(wrapper, filepath.Join(t.TempDir(), "missing"))
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "testexec: start executable=") {
 		t.Fatalf("start failure: %v, %s", err, out)
+	}
+}
+
+func TestProcDumpArgs(t *testing.T) {
+	got := procdumpArgs(1234, "crash dir")
+	want := []string{"-accepteula", "-ma", "-e", "1", "-f", "C0000005", "-n", "1", "1234", "crash dir"}
+	if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("procdump args: %q", got)
 	}
 }
 

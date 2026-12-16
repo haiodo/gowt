@@ -121,6 +121,8 @@ func setToolbar(*swt.Shell, []ToolbarItem) bool { return false }
 
 func toolbarItemWidth(*swt.Shell, string) int { return 0 }
 
+func setToolbarTrailingInset(*swt.Shell, int) {}
+
 func setGlassGroup(*swt.Composite, float64) {}
 
 // sidebarInset and inspectorInset inset the panes from the window edges by the 7 points of the macOS 26
@@ -147,6 +149,8 @@ func setPaneCard(c *swt.Composite, on bool) {
 	}
 }
 
+func stylePaneHeader(*swt.Composite, bool) {}
+
 // sidebarPadding is the side margin of the sidebar children, in points: the pill of a row starts 8 from
 // the pane edge, as the item margin of a WinUI NavigationView does.
 func sidebarPadding() int32 { return 8 }
@@ -169,6 +173,10 @@ func setSidebarChrome(_ *swt.Shell, sb *swt.Composite, _ *swt.Control) {
 		}
 	})
 }
+
+// raisePaneHeader puts a fallback bar row above the pane cards, which would cover it: on Windows a
+// child created after them starts below its siblings.
+func raisePaneHeader(c *swt.Composite) { c.MoveAbove(nil) }
 
 func syncSidebar(*swt.Shell, *swt.Composite, [4]int32, bool) {}
 

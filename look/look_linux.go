@@ -28,6 +28,8 @@ func setToolbar(*swt.Shell, []ToolbarItem) bool { return false }
 
 func toolbarItemWidth(*swt.Shell, string) int { return 0 }
 
+func setToolbarTrailingInset(*swt.Shell, int) {}
+
 func setGlassGroup(*swt.Composite, float64) {}
 
 // sidebarInset and inspectorInset inset the panes from the window edges by the 7 points of the macOS 26
@@ -84,7 +86,9 @@ const glassCSS = `
 .gowt-glass.gowt-glass-border { border-color: @borders; }
 .gowt-glass.gowt-glass-ring { border-color: @theme_selected_bg_color; box-shadow: inset 0 0 0 1px @theme_selected_bg_color; }
 .gowt-glass entry, .gowt-glass entry:focus, .gowt-glass textview, .gowt-glass textview text,
-.gowt-glass scrolledwindow, .gowt-glass spinbutton {
+.gowt-glass scrolledwindow, .gowt-glass spinbutton,
+.gowt-glass-root entry, .gowt-glass-root entry:focus, .gowt-glass-root textview, .gowt-glass-root textview text,
+.gowt-glass-root scrolledwindow, .gowt-glass-root spinbutton {
 	background-color: transparent;
 	background-image: none;
 	border: none;
@@ -92,8 +96,8 @@ const glassCSS = `
 	box-shadow: none;
 	outline: none;
 }
-.gowt-glass entry { padding-left: 10px; padding-right: 10px; }
-.gowt-glass textview text { padding: 0 10px; }
+.gowt-glass entry, .gowt-glass-root entry { padding-left: 10px; padding-right: 10px; }
+.gowt-glass textview text, .gowt-glass-root textview text { padding: 0 10px; }
 button.gowt-glass-button {
 	background-image: none;
 	background-color: alpha(currentColor, 0.06);
@@ -135,16 +139,20 @@ func (f *cssFrame) HandleEvent(e *swt.Event) {
 }
 
 func setGlass(c *swt.Composite, on bool) {
+	class := "gowt-glass"
+	if c.GetParent() == nil {
+		class = "gowt-glass-root"
+	}
 	if on {
 		loadGlassCSS()
-		gtk.AddStyleClass(c.Handle, "gowt-glass")
-		if c.GetDataKey(glassFrameKey) == nil {
-			f := &cssFrame{c: c, class: "gowt-glass"}
+		gtk.AddStyleClass(c.Handle, class)
+		if class == "gowt-glass" && c.GetDataKey(glassFrameKey) == nil {
+			f := &cssFrame{c: c, class: class}
 			c.SetDataKeyValue(glassFrameKey, f)
 			c.AddListener(swt.Paint, f)
 		}
 	} else {
-		gtk.RemoveStyleClass(c.Handle, "gowt-glass")
+		gtk.RemoveStyleClass(c.Handle, class)
 	}
 	c.Redraw()
 }
@@ -157,9 +165,17 @@ var paneCardCSS = fmt.Sprintf(`
 	border: 1px solid alpha(@theme_fg_color, 0.12);
 	border-radius: %dpx;
 }
-`, paneCardRadius)
+.gowt-pane-card.gowt-pane-header {
+	background-color: transparent;
+	border-color: transparent;
+	border-bottom: 0;
+	border-radius: %dpx %dpx 0 0;
+}
+`, paneCardRadius, paneCardRadius, paneCardRadius)
 
 const paneCardKey = "gowt.pane.card"
+
+const paneHeaderClass = "gowt-pane-header"
 
 var paneCardLoaded bool
 
@@ -188,6 +204,21 @@ func setPaneCard(c *swt.Composite, on bool) {
 }
 
 const materialKey = "gowt.look.material"
+
+// stylePaneHeader clips the fallback bar row over a pane card to the card's rounded top corners;
+// its transparent background and border let the card's own fill and border show through.
+func stylePaneHeader(c *swt.Composite, on bool) {
+	if !on {
+		gtk.RemoveStyleClass(c.Handle, paneHeaderClass)
+		setPaneCard(c, false)
+		return
+	}
+	setPaneCard(c, true)
+	gtk.AddStyleClass(c.Handle, paneHeaderClass)
+	c.Redraw()
+}
+
+func raisePaneHeader(*swt.Composite) {}
 
 // setMaterial gives c, as its own SWT background, the theme's window background that the sidebar and
 // inspector panels show: a CSS class lost to the colour c inherits from a coloured parent.

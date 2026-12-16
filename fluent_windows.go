@@ -16,6 +16,9 @@ const textHeightDips = 32
 func fluentText(t *TextView, noBorder bool) {
 	overlayScroll(&t.t.Control)
 	if noBorder {
+		if t.aff != nil && t.aff.shown() {
+			fluent.Bare(t.t)
+		}
 		return
 	}
 	fluent.Text(t.t)
@@ -88,9 +91,21 @@ func fluentShell(s *swt.Shell) {
 	fluent.Background(&s.Composite)
 }
 
-// fluentScroll gives the content of a Scroll the window background: a ScrolledComposite does not pass
-// the inherited one on to its content.
-func fluentScroll(body *swt.Composite) { fluent.Background(body) }
+// fluentScroll lets the content of a Scroll inherit the background of the ScrolledComposite and its
+// ancestors: scroll style bits keep the ScrolledComposite from taking its parent's background.
+func fluentScroll(s *swt.ScrolledComposite, body *swt.Composite) {
+	s.InheritBackground()
+	s.SetBackgroundMode(swt.INHERIT_DEFAULT)
+	body.SetBackgroundMode(swt.INHERIT_DEFAULT)
+	// Keep the layout from showing the native bars again; the wheel still scrolls the composite.
+	s.SetAlwaysShowScrollBars(true)
+	for _, bar := range []*swt.ScrollBar{s.GetVerticalBar(), s.GetHorizontalBar()} {
+		if bar != nil {
+			bar.SetVisible(false)
+		}
+	}
+	s.Layout()
+}
 
 // controlHeight gives a push or toggle button, drop-down Combo, Spinner and date field the height of
 // Spacing.ControlHeight, like the Text; without App.SetDensity the heights stay the native ones.

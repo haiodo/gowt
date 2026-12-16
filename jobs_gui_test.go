@@ -124,16 +124,12 @@ func TestJobPanicGoesToOnError(t *testing.T) {
 	})
 }
 
-func TestJobWaitOnUIThreadPanics(t *testing.T) {
+func TestJobWaitOnUIThread(t *testing.T) {
 	jobsRun(t, func(app *App) {
 		j := app.Job("quick", func(ctx context.Context, p *JobProgress) error { return nil })
-		got := onUI(app, func() (r any) {
-			defer func() { r = recover() }()
-			j.Wait()
-			return nil
-		})
-		if s, _ := got.(string); !strings.Contains(s, "UI thread") {
-			t.Errorf("Wait on the UI thread: %v", got)
+		err := onUI(app, j.Wait)
+		if err == nil || !strings.Contains(err.Error(), "UI thread") {
+			t.Errorf("Wait on the UI thread: %v", err)
 		}
 		j.Wait()
 	})

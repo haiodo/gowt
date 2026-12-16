@@ -267,6 +267,35 @@ const (
 	ToolbarFallback
 )
 
+// SetToolbarTrailingInset adds points to the trailing inset of the content and inspector toolbar
+// groups: on macOS the trailing content items and trailing inspector items move that many points
+// further left, while on Windows and Linux the content bar row and the inspector strip get
+// Scaled(8+points) right padding. The sidebar row and SidebarTrailing items keep their inset. With
+// the inspector hidden its items end the content bar and keep the same inset. The default 0 keeps
+// the platform's own inset, and negative values are treated as 0. Call it before or after
+// SetToolbar; the value is kept across SetToolbar, resize, pane visibility changes and theme
+// switches. UI thread only.
+func SetToolbarTrailingInset(w *gowt.Window, points int) {
+	if points < 0 {
+		points = 0
+	}
+	s := w.Unwrap()
+	s.SetDataKeyValue(toolbarTrailingInsetKey, points)
+	setToolbarTrailingInset(s, points)
+	if b := bars[s]; b != nil {
+		b.setTrailingInset(points)
+	}
+}
+
+// toolbarTrailingInset is SetToolbarTrailingInset for a shell: 0 when never set, values below 0
+// treated as 0.
+func toolbarTrailingInset(s *swt.Shell) int {
+	n, _ := s.GetDataKey(toolbarTrailingInsetKey).(int)
+	return max(n, 0)
+}
+
+const toolbarTrailingInsetKey = "look.toolbarTrailingInset"
+
 // SetToolbar puts a native unified toolbar (NSToolbar) on the window, replacing an earlier one; with
 // no items it removes the toolbar. On macOS 26 the items are Liquid Glass. Where the platform has no
 // native toolbar (Windows, Linux), a window laid out by SetSidebar or SetInspector, before or after
@@ -389,9 +418,15 @@ func SetTitleVisible(w *gowt.Window, visible bool) {
 	s := w.Unwrap()
 	s.SetDataKeyValue("look.titleVisible", visible)
 	setTitleVisible(s, visible)
-	if b := bars[s]; b != nil && b.title != nil {
-		b.title.SetText(titleText(s))
-		b.panel.Unwrap().Layout()
+	if b := bars[s]; b != nil {
+		if b.contentBarNeeded() != (b.panel != nil) {
+			b.build()
+			return
+		}
+		if b.title != nil {
+			b.title.SetText(titleText(s))
+			b.panel.Unwrap().Layout()
+		}
 	}
 }
 
@@ -811,6 +846,8 @@ type paneLayout struct {
 	// appMin is the minimum size the app set, lastMin the one fitMinSize set last, once minSet
 	appMin, lastMin [2]int32
 	minSet          bool
+	// contentHeader is the top margin look added to the content layout for its fallback bar row.
+	contentHeader int32
 }
 
 // The flags only opt in on macOS; on header-row systems the card layout is the only one.
@@ -856,6 +893,8 @@ type pane struct {
 	animStep  int
 	animGen   int
 	min       int32 // SetSidebarMinWidth, 0 for the built-in minimum
+	// headerInset is the top margin look added to the pane layout for its fallback bar row.
+	headerInset int32
 }
 
 func (l *paneLayout) newPane(c *swt.Composite, width int, kind paneKind) *pane {
@@ -1213,10 +1252,76 @@ func (l *paneLayout) requiredWidth(content int32) int32 {
 // edges, so a bottom panel never reaches under them.
 func (l *paneLayout) overlayFrames(client [4]int32) [4]int32 { return client }
 
+// syncPaneHeaders reserves the fallback bar row at the top of each pane card layout, so the rows
+// over the cards do not cover pane children; the cards themselves keep their frame from cardTop.
+func (l *paneLayout) syncPaneHeaders(s *swt.Shell) {
+	if !paneHeaderRows() {
+		return
+	}
+	contentH, sideH, stripH := barRowHeights(s)
+	content, side, insp := headerRowInsets(contentH, sideH, stripH, l.insp.visible())
+	if l.content != nil {
+		if c, ok := l.content.Impl().(interface{ AsComposite() *swt.Composite }); ok {
+			setHeaderInset(c.AsComposite(), &l.contentHeader, content)
+		}
+	}
+	l.side.setHeaderInset(side)
+	l.insp.setHeaderInset(insp)
+}
+
+// headerRowInsets returns the top margin each pane layout needs for its fallback bar rows, from the
+// row heights: the content bar covers the content column, the side row the sidebar and the strip
+// the inspector; with the inspector hidden its strip shares the content column's top margin.
+func headerRowInsets(contentH, sideH, stripH int32, inspShown bool) (content, side, insp int32) {
+	if !inspShown {
+		contentH = max(contentH, stripH)
+	}
+	return contentH, sideH, stripH
+}
+
+func (p *pane) setHeaderInset(want int32) {
+	if p != nil {
+		setHeaderInset(p.c, &p.headerInset, want)
+	}
+}
+
+// setHeaderInset adds the difference between want and the inset look set last to the layout's top
+// margin, as Window.SetTopInset does; layouts without a top margin keep their children in place.
+func setHeaderInset(c *swt.Composite, done *int32, want int32) {
+	if c == nil || c.IsDisposed() || c.GetLayout() == nil {
+		return
+	}
+	d := want - *done
+	if d == 0 {
+		return
+	}
+	var top *int32
+	switch l := c.GetLayout().Impl().(type) {
+	case swt.GridLayoutLike:
+		top = &l.AsGridLayout().MarginTop
+	case *swt.RowLayout:
+		top = &l.MarginTop
+	case *swt.FormLayout:
+		top = &l.MarginTop
+	default:
+		return
+	}
+	*top += d
+	*done = want
+	if b := c.GetBounds(); b.Width > 0 && b.Height > 0 {
+		c.Layout()
+	}
+}
+
 func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) *swt.Point {
+	l.syncPaneHeaders(c.GetShell())
 	top := paneTop(c.GetShell())
 	ct := l.content.ComputeSize(swt.DEFAULT, swt.DEFAULT)
 	h := ct.Y + barHeight(c.GetShell())
+	if paneHeaderRows() {
+		// The header row margin is already part of the content's natural height.
+		h = ct.Y
+	}
 	if p := l.bottom; p.visible() {
 		h += p.width + sidebarDivider()
 	}
@@ -1236,7 +1341,9 @@ func (l *paneLayout) ComputeSize_(c *swt.Composite, wHint, hHint int32, _ bool) 
 		}
 	}
 	pt := swt.NewPoint(l.requiredWidth(w), top+h)
-	if l.fullContent() || l.fullInspectorContent() {
+	if paneHeaderRows() {
+		pt.Y = h + cardTop()
+	} else if l.fullContent() || l.fullInspectorContent() {
 		pt.Y = h
 	}
 	if wHint != swt.DEFAULT {
@@ -1268,6 +1375,7 @@ func (l *paneLayout) cardFrames(x, y, w, h, top int32) (sb, ct, ib, sideBG, side
 func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 	r := c.GetClientArea()
 	s := c.GetShell()
+	l.syncPaneHeaders(s)
 	l.fitMin()
 	top := paneTop(s)
 	sb, ct, ib, sideBG, sideSH, inspBG, inspSH := l.cardFrames(r.X, r.Y, r.Width, r.Height, top)

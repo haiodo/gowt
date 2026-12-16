@@ -12,7 +12,7 @@ func fluentBorder(*swt.Control) {}
 
 func fluentCard(*swt.Display) *swt.Color { return nil }
 
-func fluentScroll(*swt.Composite) {}
+func fluentScroll(*swt.ScrolledComposite, *swt.Composite) {}
 
 func fluentTable(*swt.Table) {}
 

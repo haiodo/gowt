@@ -31,13 +31,13 @@ var (
 
 // Remember includes the widget in a snapshot under key: Snapshot writes its state, Restore applies
 // it back. The key names what is remembered, as a Store name does, so it must be unique in the
-// process; a second Remember with the same key panics, as a second NewStore with the same name, and
-// an empty key too. The key is free again once the widget is disposed. Only a widget with a state in
-// a snapshot (a Window, a Tabs, a Tree or a Scroll) takes it; another reports an error as Ref does.
+// process: a second Remember with the same key, and an empty key, are reported to App.OnError. The
+// key is free again once the widget is disposed. Only a widget with a state in a snapshot (a Window,
+// a Tabs, a Tree or a Scroll) takes it; another reports an error as Ref does.
 func Remember(key string) Option {
 	return hook(func(w Widget) error {
 		if key == "" {
-			panic("gowt: Remember: a widget needs a key")
+			return errors.New("gowt: Remember: a widget needs a key")
 		}
 		r, ok := w.(Remembered)
 		if !ok {
@@ -51,7 +51,7 @@ func Remember(key string) Option {
 		}
 		rememberMu.Unlock()
 		if taken {
-			panic(fmt.Errorf("gowt: Remember(%q): a widget with that key is already remembered", key))
+			return fmt.Errorf("gowt: Remember(%q): a widget with that key is already remembered", key)
 		}
 		w.OnDispose(func() {
 			rememberMu.Lock()

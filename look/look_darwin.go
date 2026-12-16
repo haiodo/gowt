@@ -269,7 +269,17 @@ func toolbarItemWidth(s *swt.Shell, id string) int {
 	return 0
 }
 
+func setToolbarTrailingInset(s *swt.Shell, points int) {
+	cocoa.SetToolbarTrailingInset(s.View, points)
+	if s.IsVisible() {
+		s.Layout()
+		// The rebuild moves the window buttons to AppKit's positions; restore the full-height shift.
+		cocoa.SetTrafficLightInset(s.View, trafficLightShift(s))
+	}
+}
+
 func setToolbar(s *swt.Shell, items []ToolbarItem) bool {
+	cocoa.SetToolbarTrailingInset(s.View, toolbarTrailingInset(s))
 	ok := cocoa.InstallToolbar(s.View, toolbarItems(items))
 	// The handles look the toolbar up on every call: SetSidebar rebuilds it behind this function.
 	if ok {
@@ -375,6 +385,8 @@ func sidebarInset() int32 {
 // that runs above its glass is deliberate here.
 func cardTop() int32 { return 0 }
 
+func stylePaneHeader(*swt.Composite, bool) {}
+
 // paneHeaderRows is false: macOS panes use the native toolbar or the full-height opt-ins.
 func paneHeaderRows() bool { return false }
 
@@ -395,6 +407,8 @@ func setSidebarChrome(s *swt.Shell, sb *swt.Composite, sash *swt.Control) {
 	clearControl(sash)
 	hookPanes(s)
 }
+
+func raisePaneHeader(*swt.Composite) {}
 
 func sidebarFullHeightAvailable() bool { return true }
 

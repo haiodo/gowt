@@ -147,6 +147,8 @@ func onModify(x modifiable) func(func()) func() {
 
 // BindText shows r as the text of a widget with SetText, including Label, Button, Switch, Link,
 // Text, Combo and StyledText. Label, Button, Switch and Link relayout when their preferred size changes.
+// The binding owns the text it writes: text set on the widget directly is overwritten only when r
+// next changes to a different value.
 func BindText(r rx.Reader[string]) Option {
 	return hook(func(w Widget) error {
 		t, ok := w.(interface{ SetText(string) })

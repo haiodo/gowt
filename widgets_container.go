@@ -298,13 +298,13 @@ func Scroll(opts ...Option) Option {
 		gap, pad := spacingOf(opts, 0)
 		body.SetLayout(newBox(false, gap, pad))
 		scrollOverlay(s)
-		fluentScroll(body)
 		s.SetContent(body)
 		s.SetExpandHorizontal(true)
 		s.SetExpandVertical(true)
 		w := &ScrollView{base{&s.Control}, s, &Panel{newPanel(body)}}
 		w.watchRows()
 		finish(w, sBorder|sNoHScroll, opts)
+		fluentScroll(s, body)
 		w.Fit()
 		return w
 	}}

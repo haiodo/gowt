@@ -155,7 +155,7 @@ func brush() gowt.Option {
 
 	swatchGrid := append([]gowt.Option{gowt.GrowX(), gowt.Gap(6)}, swatchButtons...)
 
-	return gowt.HBox(
+	return gowt.HBox(gowt.Grow(),
 		gowt.Canvas(func(g *gowt.GC) {
 			paint(g, d, paper, grid)
 		},
@@ -178,7 +178,7 @@ func brush() gowt.Option {
 			gowt.OnMouseUp(func(m gowt.Mouse) {
 				dragging = false
 			})),
-		gowt.VBox(gowt.Size(210, 0), gowt.Padding(12), gowt.Gap(8),
+		gowt.VBox(gowt.Size(210, 0), gowt.GrowY(), gowt.Padding(12), gowt.Gap(8),
 			gowt.Label("Brush"),
 			gowt.Label(fmt.Sprintf("Size: %d px", brushSize), gowt.Ref(&sizeLabel)),
 			gowt.Scale(minSize, maxSize, gowt.Value(brushSize), gowt.GrowX(),

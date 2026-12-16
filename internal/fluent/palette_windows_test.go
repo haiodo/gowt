@@ -35,3 +35,21 @@ func TestRowFill(t *testing.T) {
 		t.Errorf("hover %v", got)
 	}
 }
+
+func TestInputFill(t *testing.T) {
+	pal := Palette{Fill: RGB{255, 255, 255}, Black: RGB{0, 0, 0}}
+	bg := RGB{243, 243, 243}
+	if got := inputFill(nil, pal, true, bg); got != pal.Fill {
+		t.Errorf("enabled fill %v", got)
+	}
+	if got := inputFill(nil, pal, false, bg); got != pal.Black.over(0.04, bg) {
+		t.Errorf("disabled fill %v", got)
+	}
+	custom := &textFrame{fill: &RGB{1, 2, 3}}
+	if got := inputFill(custom, pal, false, bg); got != (RGB{1, 2, 3}) {
+		t.Errorf("custom disabled fill %v", got)
+	}
+	if got := colorRef(RGB{1, 2, 3}); got != 0x030201 {
+		t.Errorf("colorRef %#x", got)
+	}
+}

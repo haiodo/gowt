@@ -79,8 +79,8 @@ func Chevron(b *swt.Button) {
 }
 
 // Segment paints toggle button b as segment i of n of one WinUI segmented control: the segments share a
-// rounded frame on a subtle fill, and the one that is on is a raised card with an accent pill under its
-// content. The buttons must touch, with no gap between them.
+// rounded frame on a subtle fill, and the one that is on is a raised card. The buttons must touch,
+// with no gap between them.
 func Segment(b *swt.Button, i, n int) {
 	Button(b, false, false, false)
 	if l := buttons[uintptr(b.Handle)]; l != nil {
@@ -316,10 +316,6 @@ func (l *buttonLook) drawSegment(p *painter, pal Palette, bg, tint RGB, w, h, r 
 		}
 		p.fillRound(card, in, in, w-2*in, h-2*in, max(r-1, 1))
 		p.strokeRound(pal.Stroke(card), in, in, w-2*in, h-2*in, max(r-1, 1), 1)
-		pw, ph := px(16, dpi), px(3, dpi)
-		if enabled {
-			p.fillRound(pal.Accent, (w-pw)/2, h-in-ph-px(1, dpi), pw, ph, ph/2)
-		}
 	case enabled && pushed:
 		p.fillRound(pal.Black.over(0.06, base), in, in, w-2*in, h-2*in, max(r-1, 1))
 	case enabled && l.hot:

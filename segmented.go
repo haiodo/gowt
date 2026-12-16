@@ -43,10 +43,14 @@ func Segmented(segments []Segment, opts ...Option) Option {
 // Index returns the selected segment, -1 when none is selected and always for a Momentary control.
 func (s *SegmentedView) Index() int { return s.index }
 
-// Select selects segment i without running OnSelect; -1 clears the selection. An index out of range
-// and a Momentary control are left as they are.
+// Select selects segment i without running OnSelect; -1 clears the selection. A Momentary control is
+// left as it is; an index out of range is reported to App.OnError and nothing changes.
 func (s *SegmentedView) Select(i int) {
-	if s.momentary || i < -1 || i >= s.seg.count() {
+	if s.momentary {
+		return
+	}
+	if i < -1 || i >= s.seg.count() {
+		reportOn(s.c, fmt.Errorf("gowt: Segmented.Select(%d) with %d segments", i, s.seg.count()))
 		return
 	}
 	s.index = i

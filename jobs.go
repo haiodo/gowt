@@ -182,11 +182,11 @@ func (j *Job) Cancel() { j.cancel() }
 
 // Wait blocks until fn has returned and the Then callbacks have run, and returns fn's error. If Run
 // ends first it waits for fn only. From any goroutine except the UI thread, which could never run
-// the callbacks: there it panics.
+// the callbacks: there it returns an error at once.
 func (j *Job) Wait() error {
 	a := j.app
 	if jrt.Goid() == a.jobs.uiID {
-		panic("gowt: Job.Wait called on the UI thread; use Then")
+		return fmt.Errorf("gowt: Job.Wait called on the UI thread; use Then")
 	}
 	select {
 	case <-j.fin:

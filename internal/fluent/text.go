@@ -15,15 +15,18 @@ type textFrame struct {
 	t      *swt.Text
 	multi  bool
 	off    bool
+	bare   bool     // affixes and padding without a frame, for a NoBorder Text
 	surf   *surface // the surface that frames a Text with off set
 	in     [4]int32 // left, top, right, bottom padding of the last NCCALCSIZE
 	affix  *Affix
-	drag   *int32 // the last client x of a scrub of the prefix, nil while none runs
-	moved  bool   // the scrub has moved
-	fill   *RGB   // FieldFill: the frame is this fill, without the hairline
-	stroke *RGB   // FieldStroke: the border colour, already blended over the fill
-	radius int    // its corner radius, dips
-	padX   int    // extra text padding, dips
+	drag   *int32  // the last client x of a scrub of the prefix, nil while none runs
+	moved  bool    // the scrub has moved
+	fill   *RGB    // FieldFill: the frame is this fill, without the hairline
+	stroke *RGB    // FieldStroke: the border colour, already blended over the fill
+	radius int     // its corner radius, dips
+	padX   int     // extra text padding, dips
+	brush  uintptr // solid brush for the disabled client background, in bcol
+	bcol   RGB
 }
 
 // Affix is what SetAffix shows inside the frame of a single-line Text around its value.
@@ -71,6 +74,12 @@ func (f *textFrame) affixWidths(hwnd uintptr) (lead, trail int32) {
 	return lead, trail
 }
 
+var (
+	pCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
+	pSetBkColor       = gdi32.NewProc("SetBkColor")
+	pSetTextColor     = gdi32.NewProc("SetTextColor")
+)
+
 var frames = map[uintptr]*textFrame{}
 
 // Text gives t the WinUI 3 TextBox look: 4 px radius, hairline, strong bottom edge, accent line while
@@ -89,7 +98,89 @@ func Text(t *swt.Text) {
 	}
 	frameChanged(h)
 	attach(h, f.proc)
-	t.AddDisposeListener(disposer(func() { delete(frames, h) }))
+	hookCtlColor(t)
+	t.AddDisposeListener(disposer(func() { f.dispose(h) }))
+}
+
+// Bare gives t the padding and affixes of Text without its frame or fill, for a NoBorder Text in a
+// card or a surface.
+func Bare(t *swt.Text) {
+	h := uintptr(t.Handle)
+	if h == 0 || frames[h] != nil || t.GetStyle()&swt.MULTI != 0 {
+		return
+	}
+	f := &textFrame{t: t, bare: true}
+	frames[h] = f
+	frameChanged(h)
+	attach(h, f.proc)
+	t.AddDisposeListener(disposer(func() { f.dispose(h) }))
+}
+
+func (f *textFrame) dispose(h uintptr) {
+	delete(frames, h)
+	if f.brush != 0 {
+		call(pDeleteObject, f.brush)
+		f.brush = 0
+	}
+}
+
+var colorParents = map[uintptr]bool{}
+
+// hookCtlColor paints the disabled client area with the field fill on the parent: SWT's answer
+// leaves a disabled white edit in COLOR_3DFACE.
+func hookCtlColor(t *swt.Text) {
+	p := t.GetParent()
+	if p == nil {
+		return
+	}
+	ph := uintptr(p.Handle)
+	if colorParents[ph] {
+		return
+	}
+	colorParents[ph] = true
+	chain(ph, ctlColorProc)
+	p.AddDisposeListener(disposer(func() { delete(colorParents, ph) }))
+}
+
+func ctlColorProc(hwnd, msg, wp, lp uintptr, def func() uintptr) (uintptr, bool) {
+	if msg != wmCtlColorStatic && msg != wmCtlColorEdit {
+		return 0, false
+	}
+	f := frames[lp]
+	if f == nil || f.bare || f.t.IsEnabled() {
+		return 0, false
+	}
+	c := &f.t.Control
+	pal := Current(c.GetDisplay())
+	fill := inputFill(f, pal, false, parentBackground(c))
+	call(pSetTextColor, wp, uintptr(c.GetForegroundPixel()))
+	call(pSetBkColor, wp, uintptr(colorRef(fill)))
+	return f.solidBrush(fill), true
+}
+
+func colorRef(c RGB) uint32 { return uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 }
+
+func (f *textFrame) solidBrush(c RGB) uintptr {
+	if f.brush != 0 && f.bcol == c {
+		return f.brush
+	}
+	if f.brush != 0 {
+		call(pDeleteObject, f.brush)
+	}
+	f.bcol = c
+	f.brush = call(pCreateSolidBrush, uintptr(colorRef(c)))
+	return f.brush
+}
+
+func inputFill(f *textFrame, pal Palette, enabled bool, bg RGB) RGB {
+	fill := pal.Fill
+	if !enabled {
+		fill = pal.Black.over(0.04, bg)
+	}
+	if f != nil && f.fill != nil {
+		fill = *f.fill
+	}
+	return fill
 }
 
 // Unframe leaves the frame of a Text made by Text to the surface s around it; the text keeps clear of
@@ -178,11 +269,15 @@ func (f *textFrame) proc(hwnd, msg, wp, lp uintptr, def func() uintptr) (uintptr
 		r := def()
 		rc := (*rect)(ptr(lp))
 		dpi := dpiOf(hwnd)
-		left, right := px(10+float64(f.padX), dpi), px(6+float64(f.padX), dpi)
+		bl, br := float64(10), float64(6)
+		if f.bare {
+			bl, br = 3, 3
+		}
+		left, right := px(bl+float64(f.padX), dpi), px(br+float64(f.padX), dpi)
 		if lead, trail := f.affixWidths(hwnd); lead+trail > 0 {
 			left += lead
 			if trail > 0 {
-				right = px(10, dpi) + trail
+				right = px(bl, dpi) + trail
 			}
 		}
 		if f.off {
@@ -210,6 +305,10 @@ func (f *textFrame) proc(hwnd, msg, wp, lp uintptr, def func() uintptr) (uintptr
 		r := def()
 		if f.off {
 			f.paintInSurface(hwnd)
+			return r, true
+		}
+		if f.bare {
+			f.paintBare(hwnd)
 			return r, true
 		}
 		f.paint(hwnd)
@@ -265,14 +364,11 @@ func paintInputAffix(hwnd uintptr, c *swt.Control, f *textFrame) {
 	pal := Current(d)
 	enabled := c.IsEnabled()
 	bg := parentBackground(c)
-	fill := pal.Fill
-	if !enabled {
-		fill = pal.Black.over(0.04, bg)
-	}
+	fill := inputFill(f, pal, enabled, bg)
 	r := px(4, dpi)
 	custom := f != nil && f.fill != nil
 	if custom {
-		fill, r = *f.fill, px(float64(f.radius), dpi)
+		r = px(float64(f.radius), dpi)
 	}
 	var font uintptr
 	if f != nil && f.affix != nil {
@@ -313,6 +409,9 @@ func (f *textFrame) drawAffix(p *painter, hwnd uintptr, w int32, ink RGB) {
 	a := f.affix
 	dpi := dpiOf(hwnd)
 	x, top := px(10, dpi), f.in[1]
+	if f.bare {
+		x = px(3, dpi)
+	}
 	th := textHeight(hwnd)
 	z := p.gc.GetZoom()
 	p.gc.SetForeground(p.color(ink))
@@ -326,7 +425,11 @@ func (f *textFrame) drawAffix(p *painter, hwnd uintptr, w int32, ink RGB) {
 	}
 	if a.Suffix != "" {
 		sw := p.gc.TextExtentInPixels(a.Suffix, swt.DRAW_TRANSPARENT).X
-		p.gc.DrawStringInPixels(a.Suffix, w-px(10, dpi)-sw, top, true)
+		right := px(10, dpi)
+		if f.bare {
+			right = px(3, dpi)
+		}
+		p.gc.DrawStringInPixels(a.Suffix, w-right-sw, top, true)
 	}
 }
 
@@ -406,6 +509,65 @@ func textWidth(hwnd uintptr, s string) int32 {
 	var size point
 	call(pGetTextExtentPoint32, hdc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&size)))
 	return size.x
+}
+
+// paintBare erases the padding and draws the affixes of a NoBorder Text without a frame.
+func (f *textFrame) paintBare(hwnd uintptr) {
+	var wr, cr rect
+	call(pGetWindowRect, hwnd, uintptr(unsafe.Pointer(&wr)))
+	call(pGetClientRect, hwnd, uintptr(unsafe.Pointer(&cr)))
+	org := point{}
+	call(pClientToScreen, hwnd, uintptr(unsafe.Pointer(&org)))
+	w, h := wr.right-wr.left, wr.bottom-wr.top
+	if w <= 0 || h <= 0 {
+		return
+	}
+	hdc := call(pGetWindowDC, hwnd)
+	if hdc == 0 {
+		return
+	}
+	defer call(pReleaseDC, hwnd, hdc)
+	dpi := dpiOf(hwnd)
+	ox, oy := org.x-wr.left, org.y-wr.top
+	call(pExcludeClipRect, hdc, uintptr(ox), uintptr(oy), uintptr(ox+cr.right), uintptr(oy+cr.bottom))
+	if style(hwnd)&wsVScroll != 0 {
+		sb := call(pGetSystemMetricsDpi, 2, uintptr(dpi))
+		call(pExcludeClipRect, hdc, uintptr(w)-sb, 0, uintptr(w), uintptr(h))
+	}
+	c := &f.t.Control
+	d := c.GetDisplay()
+	pal := Current(d)
+	bg := f.bareFill(c, pal)
+	enabled := c.IsEnabled()
+	if f.affix == nil {
+		return
+	}
+	font := call(pSendMessage, hwnd, wmGetFont, 0, 0)
+	drawBuffered(d, hdc, w, h, font, func(p *painter) {
+		p.fillRect(bg, 0, 0, w, h)
+		ink := pal.Black.over(0.61, bg)
+		if pal.Dark {
+			ink = pal.Black.over(0.79, bg)
+		}
+		if !enabled {
+			ink = pal.Disabled
+		}
+		f.drawAffix(p, hwnd, w, ink)
+	})
+}
+
+func (f *textFrame) bareFill(c *swt.Control, pal Palette) RGB {
+	if c.HasCustomBackground() {
+		col := c.GetBackground()
+		if col.GetAlpha() != 0 {
+			rgb := col.GetRGB()
+			return RGB{uint8(rgb.Red), uint8(rgb.Green), uint8(rgb.Blue)}
+		}
+	}
+	if s := surfaceOver(c); s != nil {
+		return s.fill(pal)
+	}
+	return parentBackground(c)
 }
 
 // paintInSurface fills the non-client area of a Text in a surface with the slice of the surface under it.

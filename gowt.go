@@ -3,6 +3,7 @@ package gowt
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"runtime"
 	"runtime/debug"
@@ -227,6 +228,12 @@ func ignoreDisposed() {
 	}
 }
 
+// timerMillis is d in milliseconds clamped to the int32 TimerExec takes, so a wait past ~24.8 days
+// stays long instead of wrapping negative.
+func timerMillis(d time.Duration) int32 {
+	return int32(min(d.Milliseconds(), math.MaxInt32))
+}
+
 // After runs f on the UI thread once, after d. A timer under one second counts in Pending until it
 // fires or is cancelled; a longer one does not. The returned cancel stops f from running; it is safe from
 // any goroutine, safe to call after f ran, and calling it again does nothing.
@@ -246,7 +253,7 @@ func (a *App) After(d time.Duration, f func()) (cancel func()) {
 		}
 		f()
 	})
-	a.display.TimerExec(int32(d.Milliseconds()), r)
+	a.display.TimerExec(timerMillis(d), r)
 	return func() {
 		if !done.CompareAndSwap(false, true) {
 			return
@@ -262,7 +269,7 @@ func (a *App) After(d time.Duration, f func()) (cancel func()) {
 // from any goroutine; called on the UI thread, f included, it keeps f from running again.
 func (a *App) Every(d time.Duration, f func()) (stop func()) {
 	var stopped atomic.Bool
-	ms := int32(d.Milliseconds())
+	ms := timerMillis(d)
 	r := jrt.NewRunnable(nil)
 	r.Fn = func() {
 		if stopped.Load() {
@@ -628,7 +635,9 @@ func (p *panel) Relayout() {
 // Clear disposes every child and lays p out again, ready for new content.
 func (p *panel) Clear() {
 	for _, ch := range p.c.GetChildren() {
-		ch.Dispose()
+		if !ch.IsDisposed() {
+			ch.Dispose()
+		}
 	}
 	flushUp(&p.c.Control)
 	p.c.Layout()

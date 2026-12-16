@@ -35,6 +35,9 @@ func TestSegmented(t *testing.T) {
 		if s.Index() != 0 {
 			t.Errorf("Select(5) out of range changed the index to %d", s.Index())
 		}
+		if got := strings.Join(*errs, "\n"); !strings.Contains(got, "Segmented.Select(5) with 3 segments") {
+			t.Errorf("Select(5) out of range reported %q", got)
+		}
 
 		pressSegment(b, 1)
 		if mode.Get() != 1 {

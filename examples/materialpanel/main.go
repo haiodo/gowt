@@ -75,7 +75,7 @@ func main() {
 			return [5]float64{float64(serverX.Get()), float64(serverY.Get()), float64(serverW.Get()), float64(serverH.Get()), opacity.Get()}
 		}), func([5]float64) { canvas.Redraw() })
 		look.SetToolbar(w,
-			look.ToolbarItem{Title: "Hide Sidebar", Symbol: "sidebar.left", Sidebar: true, OnClick: func() {
+			look.ToolbarItem{Title: "Hide Sidebar", Symbol: "sidebar.left", SidebarTrailing: true, Plain: true, OnClick: func() {
 				look.SetSidebarVisible(w, !look.SidebarVisible(w))
 			}},
 			look.ToolbarItem{Space: true},

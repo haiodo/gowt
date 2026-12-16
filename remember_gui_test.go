@@ -126,14 +126,18 @@ func TestRememberDuplicateKey(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
 		t.Skip("set GOWT_GUI_TEST=1")
 	}
-	var err error
+	var errs []error
 	onMain(func() {
-		err = Run(func(app *App) {
+		if err := Run(func(app *App) {
+			app.OnError(func(e error) { errs = append(errs, e) })
 			app.Window("one", Remember("test.remember.dup"), Remember("test.remember.dup"))
-		})
+			app.Quit()
+		}); err != nil {
+			t.Errorf("Run: %v", err)
+		}
 	})
-	if err == nil || !strings.Contains(err.Error(), `"test.remember.dup"`) || !strings.Contains(err.Error(), "already remembered") {
-		t.Fatalf("two windows with one key: %v", err)
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), `"test.remember.dup"`) || !strings.Contains(errs[0].Error(), "already remembered") {
+		t.Fatalf("two windows with one key: %v", errs)
 	}
 }
 
@@ -367,10 +371,7 @@ func TestRememberScroll(t *testing.T) {
 
 // TestRememberEmptyKey checks that a widget must be given a key, as a store must be given a name.
 func TestRememberEmptyKey(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("Remember with an empty key did not panic")
-		}
-	}()
-	Remember("").(hook)(nil)
+	if err := Remember("").(hook)(nil); err == nil || !strings.Contains(err.Error(), "needs a key") {
+		t.Errorf("Remember with an empty key: %v", err)
+	}
 }

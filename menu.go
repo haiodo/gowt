@@ -131,13 +131,15 @@ func (i *MenuItem) OnClick(f func()) {
 // Shortcut("Cmd+Shift+S"), Shortcut("Alt+Left"). Cmd is Command on macOS and Ctrl elsewhere; Ctrl,
 // Alt and Shift are the same keys on every OS. The last part is a letter, digit or punctuation mark,
 // or one of Left, Right, Up, Down, Home, End, PageUp, PageDown, Enter, Esc, Tab, Space, Backspace,
-// Delete, Insert, F1-F12, in any case. Shortcut panics on a name it does not know.
+// Delete, Insert, F1-F12, in any case. A name it does not know is reported to App.OnError when the
+// item is created, and the item gets no shortcut.
 func Shortcut(keys string) Option {
-	accel, label, err := parseShortcut(keys, runtime.GOOS)
-	if err != nil {
-		panic(fmt.Errorf("gowt: Shortcut(%q): %w", keys, err))
-	}
 	return menuOpt(func(it *swt.MenuItem) {
+		accel, label, err := parseShortcut(keys, runtime.GOOS)
+		if err != nil {
+			reportOn(it.GetParent().GetShell(), fmt.Errorf("gowt: Shortcut(%q): %w", keys, err))
+			return
+		}
 		it.SetAccelerator(accel)
 		text, _, _ := strings.Cut(it.GetText(), "\t")
 		it.SetText(text + "\t" + label) // macOS shows the bound key itself and drops the text after "\t"
@@ -243,12 +245,13 @@ func (t *TrayIcon) OnClick(f func()) {
 
 // OnKey runs f when keys are pressed anywhere in the window: w.OnKey("Cmd+[", back). keys is written
 // as for Shortcut. A focused text field (Text, StyledText, Spinner, an editable Combo) keeps the
-// combinations it types or edits with, and f does not run for them there; see editsText. OnKey panics
-// on a name it does not know.
+// combinations it types or edits with, and f does not run for them there; see editsText. A name it
+// does not know is reported to App.OnError and no binding is added.
 func (w *Window) OnKey(keys string, f func()) {
 	accel, _, err := parseShortcut(keys, runtime.GOOS)
 	if err != nil {
-		panic(fmt.Errorf("gowt: OnKey(%q): %w", keys, err))
+		reportOn(w.shell, fmt.Errorf("gowt: OnKey(%q): %w", keys, err))
+		return
 	}
 	d := w.shell.GetDisplay()
 	k := &keyBinding{w.shell, accel, editsText(accel, runtime.GOOS), f}

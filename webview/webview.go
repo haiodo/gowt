@@ -103,6 +103,10 @@ func New(parent Container, opts Options) (*WebView, error) {
 	if err != nil {
 		return nil, err
 	}
+	if opts.host == nil {
+		// The new host child gets its bounds only when the parent lays out: a window sized before Show may never resize again.
+		parent.AsComposite().Layout()
+	}
 	w.e = e
 	e.addScript(bridgeScript)
 	e.addScriptTopFrame(tokenScript(w.token))

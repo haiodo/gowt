@@ -131,7 +131,8 @@ func (s *surface) hook() {
 // the colour of the fill.
 func (s *surface) adoptChildren() {
 	pal := Current(s.c.GetDisplay())
-	col := swt.NewColorRedGreenBlue(int32(pal.Fill.R), int32(pal.Fill.G), int32(pal.Fill.B))
+	fill := s.fill(pal)
+	col := swt.NewColorRedGreenBlue(int32(fill.R), int32(fill.G), int32(fill.B))
 	var walk func(cc *swt.Composite)
 	walk = func(cc *swt.Composite) {
 		for _, ch := range cc.GetChildren() {
@@ -139,6 +140,9 @@ func (s *surface) adoptChildren() {
 			case "Text":
 				h := uintptr(ch.Handle)
 				Unframe(ch, s)
+				if bg := ch.GetBackground(); bg.GetAlpha() == 0 {
+					continue
+				}
 				if !ch.HasCustomBackground() || frames[h] != nil || s.filled[h] {
 					ch.SetBackgroundWithColor(col)
 					s.filled[h] = true
@@ -242,13 +246,26 @@ func (s *surface) paint(p *painter, w, h, ox, oy, cw, ch int32) {
 	bg := parentBackground(&s.c.Control)
 	r := s.radiusPx()
 	p.fillRect(bg, 0, 0, w, h)
-	p.fillRound(pal.Fill, -ox, -oy, cw, ch, r)
+	p.fillRound(s.fill(pal), -ox, -oy, cw, ch, r)
 	if s.border {
 		p.strokeRound(pal.StrongStroke(bg).over(0.5, pal.Stroke(bg)), -ox, -oy, cw, ch, r, 1)
 	}
 	if s.ring && s.hasFocus() {
 		p.strokeRound(pal.Accent, 1-ox, 1-oy, cw-2, ch-2, max(r-1, 0), 2)
 	}
+}
+
+// fill is the colour of the surface: the background the panel was given, else the input fill.
+func (s *surface) fill(pal Palette) RGB {
+	if s.c.HasCustomBackground() {
+		col := s.c.GetBackground()
+		if col.GetAlpha() != 0 {
+			rgb := col.GetRGB()
+			return RGB{uint8(rgb.Red), uint8(rgb.Green), uint8(rgb.Blue)}
+		}
+		return parentBackground(&s.c.Control)
+	}
+	return pal.Fill
 }
 
 // radiusPx is the corner radius in device pixels; Capsule is half the shorter side.

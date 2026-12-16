@@ -166,7 +166,7 @@ func main() {
 			for _, s := range samples {
 				tabs = append(tabs, gowt.Tab(s.name, s.ui))
 			}
-			w.Add(gowt.Tabs(tabs...))
+			w.Add(gowt.CTabs(tabs...))
 			w.SetSize(420, 300)
 		}
 		w.Show()

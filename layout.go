@@ -20,8 +20,19 @@ const (
 	AlignFill
 )
 
-func (a Align) swt() int32 {
-	return [...]int32{swt.BEGINNING, swt.CENTER, swt.END, swt.FILL}[a]
+func (a Align) swt() (int32, error) {
+	switch a {
+	case AlignStart:
+		return swt.BEGINNING, nil
+	case AlignCenter:
+		return swt.CENTER, nil
+	case AlignEnd:
+		return swt.END, nil
+	case AlignFill:
+		return swt.FILL, nil
+	default:
+		return 0, fmt.Errorf("gowt: unknown Align %d", a)
+	}
 }
 
 // VBox creates a container that stacks its children top to bottom, Gap apart. A child takes its
@@ -173,9 +184,17 @@ type GridCell struct {
 	IndentX, IndentY int // points the child sits right of and below the cell's top left
 }
 
-func (c GridCell) data() *swt.GridData {
+func (c GridCell) data() (*swt.GridData, error) {
+	h, err := c.Align.swt()
+	if err != nil {
+		return nil, err
+	}
+	v, err := c.VAlign.swt()
+	if err != nil {
+		return nil, err
+	}
 	d := swt.NewGridData()
-	d.HorizontalAlignment, d.VerticalAlignment = c.Align.swt(), c.VAlign.swt()
+	d.HorizontalAlignment, d.VerticalAlignment = h, v
 	d.GrabExcessHorizontalSpace, d.GrabExcessVerticalSpace = c.GrowX, c.GrowY
 	d.HorizontalSpan, d.VerticalSpan = int32(max(c.SpanX, 1)), int32(max(c.SpanY, 1))
 	d.WidthHint, d.HeightHint = int32(c.Width), int32(c.Height)
@@ -189,7 +208,7 @@ func (c GridCell) data() *swt.GridData {
 		// The grid shrinks a growing cell below its hint when the space is short; the hint is its minimum.
 		d.MinimumHeight = int32(c.Height)
 	}
-	return d
+	return d, nil
 }
 
 func rowData(w, h int) *swt.RowData {
@@ -351,13 +370,15 @@ func (g *PagesView) gone(c *swt.Control) {
 	}
 }
 
-// Show makes page i, counted from 0 in the order the pages were added, the visible one. Dispose on a
-// page removes it: the pages after it move down by one, and when it was shown the page before it is
-// shown, or the next one when it was the first.
+// Show makes page i, counted from 0 in the order the pages were added, the visible one; an index the
+// view does not have is reported to App.OnError and nothing changes. Dispose on a page removes it: the
+// pages after it move down by one, and when it was shown the page before it is shown, or the next one
+// when it was the first.
 func (g *PagesView) Show(i int) {
 	pages := g.c.GetChildren()
 	if i < 0 || i >= len(pages) {
-		panic(fmt.Sprintf("gowt: Pages.Show(%d) with %d pages", i, len(pages)))
+		reportOn(g.c, fmt.Errorf("gowt: Pages.Show(%d) with %d pages", i, len(pages)))
+		return
 	}
 	g.stack.TopControl = pages[i]
 	g.c.Layout()
@@ -479,7 +500,7 @@ func (pl *placement) data(widget, layout string) (any, error) {
 	}
 	switch {
 	case isGrid(layout):
-		return pl.cell.data(), nil
+		return pl.cell.data()
 	case layout == "Flow":
 		return rowData(pl.cell.Width, pl.cell.Height), nil
 	case layout == "Form":

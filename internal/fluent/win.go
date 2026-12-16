@@ -67,6 +67,7 @@ const (
 	wmSize           = 0x5
 	wmEraseBkgnd     = 0x14
 	wmCtlColorStatic = 0x138
+	wmCtlColorEdit   = 0x133
 	wmNCHitTest      = 0x84
 	wmSetCursor      = 0x20
 	wmNCLButtonDown  = 0xA1

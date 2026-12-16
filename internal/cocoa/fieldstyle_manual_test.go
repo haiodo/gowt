@@ -9,6 +9,52 @@ import (
 	"github.com/ebitengine/purego"
 )
 
+// AllowFieldOverflow ignores SWT's request to clip a field view and its SWTCanvasView ancestors,
+// leaving a plain superview and an unrelated canvas clipped.
+func TestAllowFieldOverflow(t *testing.T) {
+	onMain(func() {
+		cls := allocClass(class("NSTextField"), "GowtOverflowTestField", 0)
+		registerClass(cls)
+		canvasCls := class("SWTCanvasView")
+		if canvasCls == 0 {
+			canvasCls = allocClass(class("NSView"), "SWTCanvasView", 0)
+			registerClass(canvasCls)
+		}
+		container := msg(msg(class("NSView"), "alloc"), "init")
+		defer msg(container, "release")
+		canvas := msg(msg(canvasCls, "alloc"), "init")
+		defer msg(canvas, "release")
+		other := msg(msg(canvasCls, "alloc"), "init")
+		defer msg(other, "release")
+		v := msg(msg(cls, "alloc"), "init")
+		defer msg(v, "release")
+		msg(container, "addSubview:", canvas)
+		msg(canvas, "addSubview:", v)
+		msg(container, "setClipsToBounds:", 1)
+		msg(canvas, "setClipsToBounds:", 1)
+		msg(v, "setClipsToBounds:", 1)
+		AllowFieldOverflow(NewNSViewOverload1(int64(v)))
+		if msg(v, "clipsToBounds")&0xff != 0 {
+			t.Error("clipsToBounds stayed on after AllowFieldOverflow")
+		}
+		if msg(canvas, "clipsToBounds")&0xff != 0 {
+			t.Error("the SWTCanvasView around a field stayed clipped")
+		}
+		msg(v, "setClipsToBounds:", 1)
+		msg(canvas, "setClipsToBounds:", 1)
+		if msg(v, "clipsToBounds")&0xff != 0 || msg(canvas, "clipsToBounds")&0xff != 0 {
+			t.Error("setClipsToBounds:true was not ignored")
+		}
+		if msg(container, "clipsToBounds")&0xff == 0 {
+			t.Error("AllowFieldOverflow cleared a plain superview clip")
+		}
+		msg(other, "setClipsToBounds:", 1)
+		if msg(other, "clipsToBounds")&0xff == 0 {
+			t.Error("an unrelated SWTCanvasView lost its clipping")
+		}
+	})
+}
+
 // SetFieldFill takes the bezel off, moves the background colour to a layer with the radius, and
 // SetFieldInset moves the text in by the same amount on both sides.
 func TestFieldFillAndInset(t *testing.T) {

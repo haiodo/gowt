@@ -8,7 +8,7 @@ import (
 )
 
 // The pill fill is black on a light bar, white on a dark one: one alpha scheme serves both themes,
-// the Harness #00000008..#0000001F light and #FFFFFF14/#FFFFFF1F dark.
+// transparent at rest and #00000014/#0000001F under the pointer and pressed on light (mirrored on dark).
 func TestPillInk(t *testing.T) {
 	light := swt.RGB{Red: 255, Green: 255, Blue: 255}
 	dark := swt.RGB{Red: 30, Green: 31, Blue: 34}
@@ -25,7 +25,7 @@ func TestPillAlpha(t *testing.T) {
 		state pillState
 		alpha int32
 	}{
-		{pillRest, 0x0A},
+		{pillRest, 0},
 		{pillHover, 0x14},
 		{pillPressed, 0x1F},
 	} {

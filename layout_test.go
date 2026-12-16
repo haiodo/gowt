@@ -153,3 +153,18 @@ func TestGroupChildInsideClientArea(t *testing.T) {
 		})
 	})
 }
+
+func TestAlign(t *testing.T) {
+	for a, want := range map[Align]int32{AlignStart: swt.BEGINNING, AlignCenter: swt.CENTER, AlignEnd: swt.END, AlignFill: swt.FILL} {
+		got, err := a.swt()
+		if err != nil || got != want {
+			t.Errorf("Align(%d).swt() = %d, %v, want %d", a, got, err, want)
+		}
+	}
+	if _, err := Align(9).swt(); err == nil || !strings.Contains(err.Error(), "unknown Align 9") {
+		t.Errorf("Align(9).swt(): %v", err)
+	}
+	if _, err := placedErr("Grid", Place(Align(9), AlignStart)); err == nil || !strings.Contains(err.Error(), "unknown Align 9") {
+		t.Errorf("Place(9, Start) in a Grid: %v", err)
+	}
+}

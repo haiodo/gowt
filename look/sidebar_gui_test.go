@@ -85,7 +85,7 @@ func TestSidebarItemRow(t *testing.T) {
 	}
 	var native bool
 	var items int
-	var rowY, rowX, rowW, rowH, listY, listH, itemX, cardY, cardX, cardW, stripH int32
+	var rowY, rowX, rowW, rowH, listY, listH, contentY, itemX, cardY, cardX, cardW, stripH int32
 	onMain(func() {
 		err := gowt.Run(func(app *gowt.App) {
 			w := app.Window("sidebar")
@@ -100,6 +100,7 @@ func TestSidebarItemRow(t *testing.T) {
 			cardX, cardY, cardW = sb.X, sb.Y, sb.Width
 			items0 := sidebar.Unwrap().GetChildren()[0].GetBounds()
 			listY, listH = items0.Y, items0.Height
+			contentY = content.Unwrap().GetChildren()[0].GetBounds().Y
 			for _, c := range w.Unwrap().GetChildren() {
 				p, ok := c.Impl().(*swt.Composite)
 				if !ok || p == sidebar.Unwrap() || p == content.Unwrap() || len(p.GetChildren()) == 0 {
@@ -137,14 +138,109 @@ func TestSidebarItemRow(t *testing.T) {
 	if rowX != cardX || rowY != cardY || rowW != cardW {
 		t.Errorf("sidebar row %d,%d %d wide, want it over the card top at %d,%d %d wide", rowX, rowY, rowW, cardX, cardY, cardW)
 	}
-	if listY != 0 {
-		t.Errorf("sidebar row pushed the list down to y %d", listY)
+	if listY != rowH {
+		t.Errorf("sidebar list starts at y %d, want below the %d-high header row", listY, rowH)
 	}
-	if listH <= rowH {
-		t.Errorf("sidebar outline is %d high, want it to run under the %d-high row", listH, rowH)
+	if listH <= 0 {
+		t.Errorf("sidebar outline is %d high, want a visible list", listH)
+	}
+	if contentY != rowH {
+		t.Errorf("content starts at y %d, want below the %d-high header row", contentY, rowH)
 	}
 	if stripH != cardY+rowH {
 		t.Errorf("TitleToolbarHeight %d, want the card top %d plus the row height %d", stripH, cardY, rowH)
+	}
+}
+
+// The content bar row is omitted when it has no content: the title is hidden and all toolbar items
+// belong to the sidebar row. The sidebar row keeps its header inset; a visible title or a content
+// item brings the content row back.
+func TestFallbackContentBarOmitted(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var native bool
+	onMain(func() {
+		err := gowt.Run(func(app *gowt.App) {
+			w := app.Window("sidebar")
+			var sidebar, content *gowt.Panel
+			w.Add(gowt.VBox(gowt.Ref(&sidebar), gowt.List([]string{"a"}, gowt.Grow())),
+				gowt.VBox(gowt.Ref(&content), gowt.Label("content")))
+			look.SetSidebar(w, sidebar, content, 200)
+			look.SetTitleVisible(w, false)
+			nop := func() {}
+			hide := look.ToolbarItem{Title: "Hide Sidebar", Symbol: "sidebar.left", Sidebar: true, OnClick: nop}
+			more := look.ToolbarItem{Title: "More", Symbol: "ellipsis", SidebarTrailing: true, OnClick: nop}
+			native = look.SetToolbar(w, hide, more) == look.ToolbarNative
+			w.SetSize(900, 600)
+			w.Show()
+			app.After(300*time.Millisecond, func() {
+				defer w.Close()
+				if native {
+					return
+				}
+				inspect := func(step string, wantBar bool) {
+					sb, cb := sidebar.Unwrap().GetBounds(), content.Unwrap().GetBounds()
+					var sideRow, contentRow *swt.Composite
+					for _, c := range w.Unwrap().GetChildren() {
+						p, ok := c.Impl().(*swt.Composite)
+						if !ok || p == sidebar.Unwrap() || p == content.Unwrap() || len(p.GetChildren()) == 0 {
+							continue
+						}
+						b := p.GetBounds()
+						if !p.GetVisible() || b.Width <= 0 || b.Height <= 0 {
+							continue
+						}
+						if b.X == sb.X && b.Width == sb.Width {
+							sideRow = p
+						}
+						if b.X == cb.X && b.Width == cb.Width {
+							contentRow = p
+						}
+					}
+					if sideRow == nil {
+						t.Errorf("%s: no sidebar header row", step)
+						return
+					}
+					if (contentRow != nil) != wantBar {
+						t.Errorf("%s: content bar present %v, want %v", step, contentRow != nil, wantBar)
+						return
+					}
+					rowH := sideRow.GetBounds().Height
+					if got := sidebar.Unwrap().GetChildren()[0].GetBounds().Y; got != rowH {
+						t.Errorf("%s: sidebar list starts at y %d, want below the %d-high row", step, got, rowH)
+					}
+					wantY := int32(0)
+					barH := rowH
+					if contentRow != nil {
+						wantY = contentRow.GetBounds().Height
+						barH = max(barH, wantY)
+					}
+					if got := content.Unwrap().GetChildren()[0].GetBounds().Y; got != wantY {
+						t.Errorf("%s: content starts at y %d, want %d", step, got, wantY)
+					}
+					if got, want := int32(look.TitleToolbarHeight(w)), sb.Y+barH; got != want {
+						t.Errorf("%s: TitleToolbarHeight %d, want card top %d plus row height %d", step, got, sb.Y, barH)
+					}
+				}
+				inspect("sidebar items only", false)
+				look.SetTitleVisible(w, true)
+				app.Flush()
+				inspect("title shown", true)
+				look.SetTitleVisible(w, false)
+				app.Flush()
+				inspect("title hidden again", false)
+				look.SetToolbar(w, hide, look.ToolbarItem{Title: "Share", Symbol: "square.and.arrow.up", OnClick: nop})
+				app.Flush()
+				inspect("content item", true)
+			})
+		})
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	if native {
+		t.Skip("native toolbar")
 	}
 }
 

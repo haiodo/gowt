@@ -59,6 +59,8 @@ const (
 	sidebarEndID        = "gowt.sidebar.end"
 	centerSpacerID      = "gowt.center"
 	inspectorID         = "gowt.inspector"
+	trailContentID      = "gowt.trail.content"
+	trailInspectorID    = "gowt.trail.inspector"
 	selectMomentary     = 2
 	representExpanded   = 1
 	displayIconOnly     = 2
@@ -91,6 +93,7 @@ type toolbarState struct {
 	searchButtons, searchItems map[int]uintptr
 	searchFields               map[int]uintptr // index in items to the NSSearchField, owned by its item
 	split                      uintptr         // NSSplitView of InstallInspectorTracker, 0 without an inspector
+	trailingInset              int             // SetToolbarTrailingInset: extra trailing inset of the content and inspector zones
 }
 
 var (
@@ -134,6 +137,73 @@ func (s *toolbarState) hasSidebarTrailing() bool {
 // overInspector reports whether it goes after the inspector separator: an Inspector item of a window
 // with an inspector.
 func (s *toolbarState) overInspector(it ToolbarItem) bool { return s.split != 0 && it.Inspector }
+
+// contentTrailing reports whether it is a button of the trailing content zone, not a nav, sidebar or
+// centered item and not a flexible space.
+func (s *toolbarState) contentTrailing(it ToolbarItem) bool {
+	return !s.overSidebar(it) && !s.overSidebarEnd(it) && !s.overInspector(it) &&
+		!it.Nav && !(it.Center && !it.Space) && !it.Space
+}
+
+func (s *toolbarState) hasContentTrailing() bool {
+	for _, it := range s.items {
+		if s.contentTrailing(it) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasInspectorTrailing reports whether an Inspector item follows a flexible Space, the items AppKit
+// packs at the trailing end of the inspector zone.
+func (s *toolbarState) hasInspectorTrailing() bool {
+	spaced := false
+	for _, it := range s.items {
+		if !s.overInspector(it) {
+			continue
+		}
+		if it.Space {
+			spaced = true
+		} else if spaced {
+			return true
+		}
+	}
+	return false
+}
+
+// trailingInsetOf is the SetToolbarTrailingInset value stored on window w.
+func trailingInsetOf(w uintptr) int {
+	if w == 0 {
+		return 0
+	}
+	initAssociated()
+	if n := getAssociated(w, sel("gowtTrailingInset")); n != 0 {
+		return max(int(int64(msg(n, "integerValue"))), 0)
+	}
+	return 0
+}
+
+// SetToolbarTrailingInset adds points to the trailing inset of the content and inspector toolbar
+// groups of the window of view, rebuilding its NSToolbar; the value stays on the window for later
+// toolbar rebuilds.
+func SetToolbarTrailingInset(view *NSView, points int) {
+	initAssociated()
+	w := msg(uintptr(view.Id), "window")
+	if w == 0 {
+		return
+	}
+	points = max(points, 0)
+	if points == trailingInsetOf(w) {
+		return
+	}
+	num := msg(class("NSNumber"), "numberWithInteger:", uintptr(points))
+	setAssociated(w, sel("gowtTrailingInset"), num, 1)
+	if d := getAssociated(w, toolbarKey()); d != 0 {
+		if s := toolbarDelegates[d]; s != nil {
+			InstallToolbar(view, s.items)
+		}
+	}
+}
 
 // ids lists the items in toolbar order. With a sidebar that is the SidebarLead items, the spacer, the
 // Sidebar and SidebarTrailing items, a second spacer they end before, the SidebarEnd items just past the sidebar edge,
@@ -235,6 +305,9 @@ func (s *toolbarState) idList(spacers bool) uintptr {
 		msg(arr, "addObject:", nsString(centerSpacerID))
 	}
 	rest(false)
+	if s.trailingInset > 0 && s.hasContentTrailing() {
+		msg(arr, "addObject:", nsString(trailContentID))
+	}
 	sep := false
 	for i, it := range s.items {
 		if !s.overInspector(it) {
@@ -245,6 +318,9 @@ func (s *toolbarState) idList(spacers bool) uintptr {
 			sep = true
 		}
 		add(i, it)
+	}
+	if s.trailingInset > 0 && s.hasInspectorTrailing() {
+		msg(arr, "addObject:", nsString(trailInspectorID))
 	}
 	return arr
 }
@@ -350,6 +426,9 @@ func symbolImage(name, label string) uintptr {
 }
 
 func (s *toolbarState) item(target uintptr, id string) uintptr {
+	if id == trailContentID || id == trailInspectorID {
+		return trailingSpacerItem(id, max(s.trailingInset, 1))
+	}
 	if id == sidebarSpacerID || id == sidebarEndID || id == centerSpacerID {
 		ti := msg(msg(class("NSToolbarItem"), "alloc"), "initWithItemIdentifier:", nsString(id))
 		if id == sidebarSpacerID && !s.hasSidebarEnd() {
@@ -862,7 +941,7 @@ func InstallToolbar(view *NSView, items []ToolbarItem) bool {
 	d := msg(msg(toolbarClass, "alloc"), "init")
 	_, sidebar := sidebarEdges[w]
 	st := &toolbarState{items: append([]ToolbarItem(nil), items...), sidebar: sidebar, collapsed: sidebarHidden[w],
-		split: inspectorSplits[w]}
+		split: inspectorSplits[w], trailingInset: trailingInsetOf(w)}
 	for i, it := range st.items {
 		if it.Center && !it.Space {
 			if st.centerIdx == nil {
@@ -885,6 +964,29 @@ func InstallToolbar(view *NSView, items []ToolbarItem) bool {
 	msg(tb, "release")
 	return true
 }
+
+// trailingSpacerItem is the invisible fixed-width item after the trailing content or inspector items.
+// AppKit gives a view-based item a 36-point minimum viewer width; the NSToolbarItem.isSpace override
+// lets this one take the width of its view, as the built-in space items do.
+func trailingSpacerItem(id string, width int) uintptr {
+	if trailTrailingClass == 0 {
+		trailTrailingClass = allocClass(class("NSToolbarItem"), "GowtTrailItem", 0)
+		addMethod(trailTrailingClass, sel("isSpace"), purego.NewCallback(func(self, _ uintptr) uintptr { return 1 }), "c@:")
+		registerClass(trailTrailingClass)
+	}
+	ti := msg(msg(trailTrailingClass, "alloc"), "initWithItemIdentifier:", nsString(id))
+	v, c := newSpacer()
+	msgF64(c, sel("setConstant:"), float64(width))
+	msg(ti, "setView:", v)
+	msg(v, "release")
+	if respondsTo(ti, "setVisibilityPriority:") {
+		high := int64(visibilityPriorityHigh)
+		msg(ti, "setVisibilityPriority:", uintptr(high))
+	}
+	return msg(ti, "autorelease")
+}
+
+var trailTrailingClass uintptr
 
 // SetToolbarItemEnabled enables or dims item number item of the toolbar of the window of view, or
 // segment number segment of that group item when segment is not negative. A toolbar rebuilt for a

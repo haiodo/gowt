@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 	"runtime/debug"
 
 	"github.com/haiodo/gowt"
@@ -140,15 +141,20 @@ func main() {
 		sel := rx.New("flight-path")
 
 		// Flush full-height sidebar to the window edges, content filling the rest; the
-		// sidebar children start below the title bar strip, the material runs on to the top.
+		// children start below the title bar strip, the material runs on to the top.
+		// The full-height opt-ins are macOS only; elsewhere look places the cards itself.
+		topInset := 0
+		if runtime.GOOS == "darwin" {
+			topInset = look.TitleToolbarHeight(w)
+		}
 		var side, cont *gowt.Panel
 		w.Add(
-			gowt.VBox(gowt.ID("sidebar"), gowt.Ref(&side),
-				sidebar(app, header, sel, look.TitleToolbarHeight(w))),
-			gowt.VBox(gowt.Ref(&cont),
-				content(app, header)))
+			sidebar(app, header, sel, topInset, gowt.ID("sidebar"), gowt.Ref(&side)),
+			gowt.VBox(gowt.Ref(&cont), gowt.Background(sidebarBg),
+				content(app, header, topInset)))
 		look.SetSidebar(w, side, cont, gowt.Scaled(280))
 		look.SetSidebarFullHeight(w, true)
+		look.SetContentFullHeight(w, true)
 		// SetGlass clears the window background; restore the warm tone under the glass, or the strip
 		// refracts the grey default. The window stays opaque, with no desktop bleed.
 		glassTint := gowt.RGBA{R: 232, G: 232, B: 206, A: 220} // sidebarBg, translucent: the glass stays glass

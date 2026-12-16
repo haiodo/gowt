@@ -42,11 +42,12 @@ func main() {
 		w := app.Window("large text")
 		w.Add(
 			gowt.HBox(gowt.GrowX(), gowt.Gap(gowt.Spacing.SM),
-				gowt.Label("Line:"),
-				gowt.Text(gowt.Size(90, 0), gowt.Hint("1"), gowt.Focused(),
-					gowt.Ref(&field), gowt.OnActivate(jump)),
-				gowt.Button("Go", gowt.OnClick(jump)),
-				gowt.Label("", gowt.BindText(status), gowt.Typeface(gowt.Type.Caption))),
+				gowt.Label("Line:", gowt.Place(gowt.AlignStart, gowt.AlignCenter)),
+				gowt.Text(gowt.Border(), gowt.Size(90, 0), gowt.Hint("1"), gowt.Focused(),
+					gowt.Ref(&field), gowt.OnActivate(jump), gowt.Place(gowt.AlignStart, gowt.AlignCenter)),
+				gowt.Button("Go", gowt.Size(0, 32), gowt.OnClick(jump), gowt.Place(gowt.AlignStart, gowt.AlignCenter)),
+				gowt.Label("", gowt.BindText(status), gowt.Typeface(gowt.Type.Caption),
+					gowt.Place(gowt.AlignStart, gowt.AlignCenter))),
 			gowt.StyledText(gowt.Scrollbars(), gowt.LineNumbers(), gowt.Border(), gowt.Grow(),
 				gowt.Ref(&ed),
 				gowt.Init(func(ed *gowt.StyledTextView) {

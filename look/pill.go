@@ -8,10 +8,10 @@ import (
 	"github.com/haiodo/gowt/swt"
 )
 
-// The toolbar pills follow the DeepSeek Harness style: one rounded capsule per item or group with a
-// fill that is almost invisible at rest and darkens under the pointer and when pressed, the segments
-// of a group split by a hairline. The native ToolBar cannot give these fill states, so the pills are
-// drawn on canvases; each segment is its own canvas, which keeps its ID, tooltip and enabled state.
+// The toolbar pills follow the DeepSeek Harness style: one rounded capsule per item or group with no
+// fill at rest and a fill under the pointer and when pressed, the segments of a group split by a
+// hairline. The native ToolBar cannot give these fill states, so the pills are drawn on canvases;
+// each segment is its own canvas, which keeps its ID, tooltip and enabled state.
 
 type pillState int
 
@@ -33,8 +33,8 @@ func pillInk(bg swt.RGB) swt.RGB {
 	return swt.RGB{Red: 255, Green: 255, Blue: 255}
 }
 
-// pillAlpha is the opacity of the pill fill: almost invisible at rest, clearly darker under the
-// pointer, darkest pressed.
+// pillAlpha is the opacity of the pill fill: transparent at rest, clearly darker under the pointer,
+// darkest pressed.
 func pillAlpha(s pillState) int32 {
 	switch s {
 	case pillHover:
@@ -42,7 +42,7 @@ func pillAlpha(s pillState) int32 {
 	case pillPressed:
 		return 0x1F
 	default:
-		return 0x0A
+		return 0
 	}
 }
 
@@ -233,8 +233,7 @@ func (s *pillSeg) state() pillState {
 	}
 }
 
-// paint draws the segment: its slice of the shared fill, the hover or press fill, the hairline
-// before a later segment and the icon.
+// paint draws the segment: the hover or press fill, the hairline before a later segment and the icon.
 func (s *pillSeg) paint(g *gowt.GC) {
 	w, h := g.Size()
 	if w <= 0 || h <= 0 || s.fill == nil {
@@ -242,7 +241,6 @@ func (s *pillSeg) paint(g *gowt.GC) {
 	}
 	iw, ih := int32(w), int32(h)
 	gc := g.Unwrap()
-	s.fillSlice(gc, iw, ih, pillAlpha(pillRest))
 	if st := s.state(); st != pillRest {
 		r := max(pillRadius(ih)-1, 0)
 		gc.SetAlpha(pillAlpha(st))
@@ -272,49 +270,4 @@ func (s *pillSeg) paint(g *gowt.GC) {
 		gc.DrawImage(s.image, (iw-b.Width)/2, (ih-b.Height)/2)
 		gc.SetAlpha(0xFF)
 	}
-}
-
-// fillSlice draws the rest fill of this segment's slice of the capsule: rounded on the outer ends
-// of the pill, square where segments meet.
-func (s *pillSeg) fillSlice(gc *swt.GC, w, h, alpha int32) {
-	gc.SetAlpha(alpha)
-	gc.SetBackground(s.fill)
-	r := pillRadius(h)
-	switch {
-	case s.segs <= 1:
-		gc.FillRoundRectangle(0, 0, w, h, r, r)
-	case s.index == 0:
-		s.fillSide(gc, w, h, r, true)
-	case s.index == s.segs-1:
-		s.fillSide(gc, w, h, r, false)
-	default:
-		gc.FillRectangle(0, 0, w, h)
-	}
-	gc.SetAlpha(0xFF)
-}
-
-// fillSide fills a rectangle that has both corners rounded on one side: the outer end of the first
-// or the last segment of a group.
-func (s *pillSeg) fillSide(gc *swt.GC, w, h, r int32, left bool) {
-	p := swt.NewPath(s.canvas.Unwrap().GetDisplay())
-	defer p.Dispose()
-	f := func(v int32) float32 { return float32(v) }
-	if left {
-		p.MoveTo(f(r), 0)
-		p.LineTo(f(w), 0)
-		p.LineTo(f(w), f(h))
-		p.LineTo(f(r), f(h))
-		p.AddArc(0, f(h-2*r), f(2*r), f(2*r), 180, 90)
-		p.LineTo(0, f(r))
-		p.AddArc(0, 0, f(2*r), f(2*r), 90, 90)
-	} else {
-		p.MoveTo(0, 0)
-		p.LineTo(f(w-r), 0)
-		p.AddArc(f(w-2*r), 0, f(2*r), f(2*r), 270, 90)
-		p.LineTo(f(w), f(h-r))
-		p.AddArc(f(w-2*r), f(h-2*r), f(2*r), f(2*r), 0, 90)
-		p.LineTo(0, f(h))
-	}
-	p.Close()
-	gc.FillPath(p)
 }

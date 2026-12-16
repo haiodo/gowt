@@ -179,7 +179,7 @@ app.Job("Sync", poll, gowt.BackgroundJob()) // perpetual work: listed, never wai
 ```
 
 - `fn` gets a `ctx` that `Job.Cancel` and the end of `Run` cancel. A panic in `fn` goes to `App.OnError` and is the error `Then` and `Wait` see.
-- `Then(f)` runs `f(err)` on the UI thread after `fn` returned; called later, it still runs `f`, queued. `Job.Wait` panics on the UI thread, where it would wait for callbacks that it blocks.
+- `Then(f)` runs `f(err)` on the UI thread after `fn` returned; called later, it still runs `f`, queued. `Job.Wait` returns an error on the UI thread, where it would wait for callbacks that it blocks.
 - `JobProgress` has `Total(n)`, `Step(n)` and `Text(s)`; call them from the job's goroutine.
 - `Track` is for external work: `done` is idempotent and safe from any goroutine. Call it after the result has reached the UI (inside `app.Async`), or a test sees the app idle too early.
 - `app.Jobs()` lists the running jobs and tracks (name, `Background`, `Track`, `Started`, `Done`, `Total`, `Text`). `app.OnJobs(f)` calls `f` on the UI thread when the set or a progress changes, at most once per event-loop turn.
@@ -282,13 +282,12 @@ A virtual table is not bound this way: it has no keys to match rows by. `Watch` 
 ```go
 names := rx.NewSlice([]string{"a", "b", "c"})
 var tb *gowt.TableView
-w.Add(gowt.Table(gowt.Grow(), gowt.Ref(&tb),
-	gowt.Init(func(t *gowt.TableView) { t.Column("Name", 120) }),
-	gowt.VirtualTable(0, func(r *gowt.TableRow, i int) {
-		if i < names.Len() {
-			r.SetTextAt(0, names.At(i))
-		}
-	})))
+w.Add(gowt.VirtualTable(0, func(r *gowt.TableRow, i int) {
+	if i < names.Len() {
+		r.SetTextAt(0, names.At(i))
+	}
+}, gowt.Grow(), gowt.Ref(&tb),
+	gowt.Init(func(t *gowt.TableView) { t.Column("Name", 120) })))
 gowt.Watch(tb, names, func(v []string) {
 	tb.Batch(func() {
 		tb.SetRowCount(len(v))

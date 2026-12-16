@@ -76,6 +76,9 @@ func fieldLook(t *TextView, noBorder bool) {
 		setFieldSmall(t.t)
 	}
 	fluentText(t, noBorder)
+	if t.t.GetStyle()&swt.SINGLE != 0 {
+		unclipField(&t.t.Control)
+	}
 	if t.aff != nil && t.aff.prefix == "" && t.aff.image == nil {
 		t.aff.drag = nil // nothing to scrub on
 	}

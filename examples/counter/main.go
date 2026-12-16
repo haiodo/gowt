@@ -13,7 +13,7 @@ func counter() gowt.Option {
 	count := rx.New(0)
 	value := rx.Compute(func() string { return strconv.Itoa(count.Get()) })
 	return gowt.HBox(
-		gowt.Text(gowt.Disabled(), gowt.Size(80, 0), gowt.BindText(value)),
+		gowt.Text(gowt.Disabled(), gowt.Size(80, 0), gowt.Place(gowt.AlignStart, gowt.AlignCenter), gowt.BindText(value)),
 		gowt.Button("Count", gowt.OnClick(func() { count.Set(count.Get() + 1) })),
 	)
 }

@@ -168,18 +168,11 @@ func Capture(hwnd int64, path string) (Frame, error) {
 	if full {
 		ox, oy = int(fr.L-wr.L), int(fr.T-wr.T)
 	}
-	logCall("GetDpiForWindow", "before", 0, nil)
-	dpi, _, callErr := user32.NewProc("GetDpiForWindow").Call(uintptr(hwnd))
-	logCall("GetDpiForWindow", "after", dpi, callErr)
-	radius := 8 * int(dpi) / 96 // Windows 11 rounds the window corners; the screen copy holds the desktop behind them
 	img := image.NewNRGBA(image.Rect(0, 0, fw, fh))
 	for y := 0; y < fh; y++ {
 		for x := 0; x < fw; x++ {
 			si, dst := ((y+oy)*ww+x+ox)*4, img.PixOffset(x, y)
 			img.Pix[dst], img.Pix[dst+1], img.Pix[dst+2], img.Pix[dst+3] = buf[si+2], buf[si+1], buf[si], 255
-			if outsideCorner(x, y, fw, fh, radius) {
-				img.Pix[dst+3] = 0
-			}
 		}
 	}
 	if trace {
@@ -197,25 +190,6 @@ func Capture(hwnd int64, path string) (Frame, error) {
 		fmt.Fprintf(os.Stderr, "[shot hwnd=%#x] PNG after\n", hwnd)
 	}
 	return Frame{float64(fr.L), float64(fr.T), float64(fw), float64(fh)}, nil
-}
-
-// outsideCorner reports whether the pixel lies outside the rounded corner arc of a w x h window.
-func outsideCorner(x, y, w, h, r int) bool {
-	cx, cy := x, y
-	switch {
-	case x < r && y < r:
-		cx, cy = r, r
-	case x >= w-r && y < r:
-		cx, cy = w-r-1, r
-	case x < r && y >= h-r:
-		cx, cy = r, h-r-1
-	case x >= w-r && y >= h-r:
-		cx, cy = w-r-1, h-r-1
-	default:
-		return false
-	}
-	dx, dy := x-cx, y-cy
-	return dx*dx+dy*dy > r*r
 }
 
 // Meta is what the pixels depend on besides the code: snapcheck compares it before comparing images.

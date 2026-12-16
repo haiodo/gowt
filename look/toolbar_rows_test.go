@@ -105,6 +105,31 @@ func TestBarRowsOfHiddenInspector(t *testing.T) {
 	}
 }
 
+// TestHeaderRowInsets reserves the row height only in the panes that have a fallback bar row: the
+// content bar when built, the sidebar and inspector with their own rows; a hidden inspector's strip
+// rides over the content column and shares its top margin.
+func TestHeaderRowInsets(t *testing.T) {
+	for _, c := range []struct {
+		contentH, sideH, stripH         int32
+		inspShown                       bool
+		wantContent, wantSide, wantInsp int32
+	}{
+		{0, 0, 0, false, 0, 0, 0},
+		{0, 44, 0, false, 0, 44, 0},
+		{44, 44, 0, false, 44, 44, 0},
+		{44, 0, 0, true, 44, 0, 0},
+		{0, 0, 44, true, 0, 0, 44},
+		{0, 0, 44, false, 44, 0, 44},
+		{44, 44, 44, true, 44, 44, 44},
+	} {
+		content, side, insp := headerRowInsets(c.contentH, c.sideH, c.stripH, c.inspShown)
+		if content != c.wantContent || side != c.wantSide || insp != c.wantInsp {
+			t.Errorf("content=%d side=%d strip=%d shown=%v: insets %d %d %d, want %d %d %d",
+				c.contentH, c.sideH, c.stripH, c.inspShown, content, side, insp, c.wantContent, c.wantSide, c.wantInsp)
+		}
+	}
+}
+
 // TestLayoutFramesMatchBarRowsOf runs the layout frame helpers and BarRowsOf on the same numbers:
 // the pane cards and the bar rows must be the same rectangles.
 func TestLayoutFramesMatchBarRowsOf(t *testing.T) {

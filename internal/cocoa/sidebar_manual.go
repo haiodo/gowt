@@ -45,6 +45,9 @@ func RoundCorners(view *NSView, r float64) bool {
 	}
 	msgF64(l, sel("setCornerRadius:"), r)
 	msg(l, "setMasksToBounds:", 1)
+	// AllowFieldOverflow leaves this card's clipping alone so the corner keeps its mask.
+	initAssociated()
+	setAssociated(v, roundedKey(), msg(class("NSNumber"), "numberWithBool:", 1), 1)
 	if respondsTo(l, "setCornerCurve:") {
 		msg(l, "setCornerCurve:", nsString("continuous")) // kCACornerCurveContinuous
 	}

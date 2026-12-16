@@ -26,7 +26,7 @@ var channelRows = map[string]*gowt.CanvasView{}
 // sidebar is the flush full-height left pane: the material runs under the traffic
 // lights, the search and rows start below the title bar strip, and only the selected
 // row draws a background - a rounded pill.
-func sidebar(app *gowt.App, header, sel *rx.State[string], topInset int) gowt.Option {
+func sidebar(app *gowt.App, header, sel *rx.State[string], topInset int, opts ...gowt.Option) gowt.Option {
 	rows := []gowt.Option{}
 	for _, g := range groups {
 		first := true
@@ -46,16 +46,19 @@ func sidebar(app *gowt.App, header, sel *rx.State[string], topInset int) gowt.Op
 	// SetSidebar gives the panel its flush material; the warm background keeps the
 	// sidebar distinct from the white card, rows fill the same tone so they read as
 	// transparent.
-	return gowt.VBox(gowt.Grow(), gowt.Padding(6), gowt.Gap(1),
-		gowt.Indent(0, topInset),
-		gowt.Background(sidebarBg),
-		// The search is a small rounded card, like the content card; the Text is
-		// borderless so no white rectangle cuts the card.
-		gowt.Section(gowt.GrowX(),
-			gowt.Text(gowt.Small(), gowt.ID("search"), gowt.NoBorder(), gowt.Hint("Search everything"),
+	children := []gowt.Option{
+		// The search is a small rounded card, like the content card; the Text has no
+		// border or background so no white rectangle cuts the card.
+		gowt.Section(gowt.GrowX(), gowt.Indent(0, topInset),
+			gowt.Text(gowt.Small(), gowt.ID("search"), gowt.NoBorder(), gowt.NoBackground(), gowt.Hint("Search everything"),
 				gowt.GrowX(), gowt.PrefixImage(icons.Get(app, "search", icons.Size(14))))),
-		gowt.Scroll(gowt.ID("rows-scroll"), gowt.Grow(), gowt.VBox(append([]gowt.Option{gowt.ID("rows"), gowt.Gap(1), gowt.GrowX()}, rows...)...)),
-		userBlock(app))
+		gowt.Scroll(gowt.ID("rows-scroll"), gowt.Grow(), gowt.Background(sidebarBg),
+			gowt.VBox(append([]gowt.Option{gowt.ID("rows"), gowt.Gap(1), gowt.GrowX(), gowt.Background(sidebarBg)}, rows...)...)),
+		userBlock(app),
+	}
+	base := []gowt.Option{gowt.Grow(), gowt.Padding(6), gowt.Gap(1), gowt.Background(sidebarBg)}
+	base = append(base, opts...)
+	return gowt.VBox(append(base, children...)...)
 }
 
 // groupHeader is one small grey section title, with a tiny symbol for the workspace groups.
@@ -155,7 +158,8 @@ func hashText(app *gowt.App) *gowt.Image {
 // userBlock is the current user at the bottom of the sidebar: avatar with a green status
 // dot, name and workspace.
 func userBlock(app *gowt.App) gowt.Option {
-	return gowt.HBox(gowt.ID("user"), gowt.Gap(gowt.Spacing.SM), gowt.Padding(3),
+	return gowt.HBox(gowt.ID("user"), gowt.GrowX(), gowt.Background(sidebarBg),
+		gowt.Gap(gowt.Spacing.SM), gowt.Padding(3),
 		gowt.Canvas(func(g *gowt.GC) {
 			w, h := g.Size()
 			g.Image(app.AvatarImage(me.initials, me.color, 34), 0, 0)

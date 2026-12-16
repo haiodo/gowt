@@ -2,7 +2,11 @@
 
 package cocoa
 
-import "github.com/ebitengine/purego"
+import (
+	"math"
+
+	"github.com/ebitengine/purego"
+)
 
 var msg4F64 func(id, sel uintptr, a, b, c, d float64) uintptr
 
@@ -112,4 +116,77 @@ func FieldInset(view *NSView) float64 {
 		return st.Inset
 	}
 	return 0
+}
+
+// fieldOrigSet holds each field view class's original setClipsToBounds:; UI thread only.
+var fieldOrigSet = map[uintptr]func(self, cmd, on uintptr){}
+
+var canvasSet func(self, cmd, on uintptr)
+
+func roundedKey() uintptr { return sel("gowtRoundedCard") }
+
+func unclipKey() uintptr { return sel("gowtFieldOverflow") }
+
+// AllowFieldOverflow keeps a field view and the SWT composites around it from clipping the AppKit
+// bezel, which macOS 27 draws a little outside the field bounds. Rounded cards stay clipped.
+func AllowFieldOverflow(view *NSView) {
+	v := uintptr(view.Id)
+	cls := msg(v, "class")
+	setSel := sel("setClipsToBounds:")
+	orig, ok := fieldOrigSet[cls]
+	if !ok {
+		purego.RegisterFunc(&orig, uintptr(OSClass_getMethodImplementation(int64(cls), int64(setSel))))
+		fieldOrigSet[cls] = orig
+		addMethod(cls, setSel, purego.NewCallback(func(self, cmd, on uintptr) {}), "v@:B")
+	}
+	orig(v, setSel, 0)
+	swizzleCanvasClips()
+	canvasClass := class("SWTCanvasView")
+	for cur := msg(v, "superview"); cur != 0; cur = msg(cur, "superview") {
+		if msg(cur, "class") != canvasClass || getAssociated(cur, roundedKey()) != 0 {
+			continue
+		}
+		setAssociated(cur, unclipKey(), msg(class("NSNumber"), "numberWithBool:", 1), 1)
+		msg(cur, "setClipsToBounds:", 0)
+	}
+}
+
+// swizzleCanvasClips unclips the SWTCanvasView composites marked for a field so the bezel can
+// overflow a tight layout row; their drawRect stays clipped to their bounds.
+func swizzleCanvasClips() {
+	if canvasSet != nil {
+		return
+	}
+	cls := class("SWTCanvasView")
+	if cls == 0 {
+		return
+	}
+	initAssociated()
+	setSel := sel("setClipsToBounds:")
+	purego.RegisterFunc(&canvasSet, uintptr(OSClass_getMethodImplementation(int64(cls), int64(setSel))))
+	addMethod(cls, setSel, purego.NewCallback(func(self, cmd, on uintptr) {
+		if getAssociated(self, unclipKey()) != 0 {
+			canvasSet(self, cmd, 0)
+			return
+		}
+		canvasSet(self, cmd, on)
+	}), "v@:B")
+	drawSel := sel("drawRect:")
+	if method := OSClass_getInstanceMethod(int64(cls), int64(drawSel)); method != 0 {
+		var origDraw func(self, cmd uintptr, r NSRect)
+		draw := purego.NewCallback(func(self, cmd uintptr, r NSRect) {
+			origDraw(self, cmd, clipRect(r, NewNSViewOverload1(int64(self)).Bounds()))
+		})
+		imp := OSMethod_setImplementation(method, int64(draw))
+		purego.RegisterFunc(&origDraw, uintptr(imp))
+	}
+}
+
+func clipRect(r, b NSRect) NSRect {
+	x0, y0 := math.Max(r.X, b.X), math.Max(r.Y, b.Y)
+	x1, y1 := math.Min(r.X+r.Width, b.X+b.Width), math.Min(r.Y+r.Height, b.Y+b.Height)
+	if x1 <= x0 || y1 <= y0 {
+		return NSRect{}
+	}
+	return NSRect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}
 }

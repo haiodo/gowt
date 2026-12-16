@@ -13,11 +13,11 @@ var (
 
 // content is the white card on the right: the channel header, the message feed, the glass
 // composer and the Honey status line at the bottom.
-func content(app *gowt.App, header *rx.State[string]) gowt.Option {
+func content(app *gowt.App, header *rx.State[string], topInset int) gowt.Option {
 	hint := rx.Compute(func() string { return "Message " + header.Get() })
 	// The card is a Section: installCard gives it the card colour and roundCard clips it
 	// (and its rows) to the rounded rectangle - no underlay layers.
-	return gowt.VBox(gowt.Grow(), gowt.Padding(6),
+	return gowt.VBox(gowt.Grow(), gowt.Padding(6), gowt.Indent(0, topInset),
 		gowt.Background(sidebarBg),
 		gowt.Section(gowt.ID("card"), gowt.Grow(),
 			gowt.VBox(gowt.Grow(), gowt.Gap(6), gowt.Padding(4),
@@ -96,7 +96,7 @@ func composerBar(app *gowt.App, hint rx.Reader[string]) gowt.Option {
 	}
 	return gowt.Section(gowt.GrowX(), gowt.Size(0, gowt.Scaled(76)),
 		gowt.VBox(gowt.Grow(), gowt.Gap(6),
-			gowt.Text(gowt.ID("composer"), gowt.NoBorder(), gowt.GrowX(), gowt.Ref(&text),
+			gowt.Text(gowt.ID("composer"), gowt.NoBorder(), gowt.NoBackground(), gowt.GrowX(), gowt.Ref(&text),
 				gowt.Init(func(t *gowt.TextView) { gowt.Watch(t, hint, t.SetHint) }),
 				gowt.OnActivate(send)),
 			gowt.HBox(gowt.GrowX(), gowt.Gap(2),

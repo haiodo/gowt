@@ -36,6 +36,8 @@ func setToolbar(*swt.Shell, []ToolbarItem) bool { return false }
 
 func toolbarItemWidth(*swt.Shell, string) int { return 0 }
 
+func setToolbarTrailingInset(*swt.Shell, int) {}
+
 func setGlassGroup(*swt.Composite, float64) {}
 
 func sidebarInset() int32 { return 0 }
@@ -48,6 +50,10 @@ func paneHeaderRows() bool { return false }
 func panesOverlayAvailable() bool { return false }
 
 func setPaneCard(*swt.Composite, bool) {}
+
+func stylePaneHeader(*swt.Composite, bool) {}
+
+func raisePaneHeader(*swt.Composite) {}
 
 func sidebarPadding() int32 { return 0 }
 

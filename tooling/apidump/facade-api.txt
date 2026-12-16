@@ -1432,6 +1432,7 @@ gowt/look func SetSidebarVisibleAnimated(w *github.com/haiodo/gowt.Window, on bo
 gowt/look func SetSidebarWidth(w *github.com/haiodo/gowt.Window, width int)
 gowt/look func SetTitleVisible(w *github.com/haiodo/gowt.Window, visible bool)
 gowt/look func SetToolbar(w *github.com/haiodo/gowt.Window, items ...ToolbarItem) ToolbarKind
+gowt/look func SetToolbarTrailingInset(w *github.com/haiodo/gowt.Window, points int)
 gowt/look func SidebarVisible(w *github.com/haiodo/gowt.Window) bool
 gowt/look func SidebarWidth(w *github.com/haiodo/gowt.Window) int
 gowt/look func TitleToolbarHeight(w *github.com/haiodo/gowt.Window) int

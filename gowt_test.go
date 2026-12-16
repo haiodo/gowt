@@ -2,7 +2,6 @@ package gowt
 
 import (
 	"bytes"
-	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -765,14 +764,12 @@ func TestCommonMethodsAndPages(t *testing.T) {
 		if pages.Current() != 0 || pages.stack.TopControl != fifth.control() {
 			t.Errorf("a page added while none is shown must be shown: Current %d", pages.Current())
 		}
-		func() {
-			defer func() {
-				if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "Pages.Show(1) with 1 pages") {
-					t.Errorf("Show out of range: %v", r)
-				}
-			}()
-			pages.Show(1)
-		}()
+		errs := catchErrors(app)
+		pages.Show(1)
+		if got := strings.Join(*errs, "\n"); !strings.Contains(got, "Pages.Show(1) with 1 pages") || pages.Current() != 0 {
+			t.Errorf("Show out of range: %q, Current %d", got, pages.Current())
+		}
+		app.OnError(nil)
 
 		tb := put[*TableView](w, Table())
 		tb.Batch(func() {

@@ -127,6 +127,11 @@ func roundedKey() uintptr { return sel("gowtRoundedCard") }
 
 func unclipKey() uintptr { return sel("gowtFieldOverflow") }
 
+func PreserveCanvasClip(view uintptr) {
+	initAssociated()
+	setAssociated(view, sel("gowtPreserveCanvasClip"), msg(class("NSNumber"), "numberWithBool:", 1), 1)
+}
+
 // AllowFieldOverflow keeps a field view and the SWT composites around it from clipping the AppKit
 // bezel, which macOS 27 draws a little outside the field bounds. Rounded cards stay clipped.
 func AllowFieldOverflow(view *NSView) {
@@ -143,7 +148,7 @@ func AllowFieldOverflow(view *NSView) {
 	swizzleCanvasClips()
 	canvasClass := class("SWTCanvasView")
 	for cur := msg(v, "superview"); cur != 0; cur = msg(cur, "superview") {
-		if msg(cur, "class") != canvasClass || getAssociated(cur, roundedKey()) != 0 {
+		if msg(cur, "class") != canvasClass || getAssociated(cur, roundedKey()) != 0 || getAssociated(cur, sel("gowtPreserveCanvasClip")) != 0 {
 			continue
 		}
 		setAssociated(cur, unclipKey(), msg(class("NSNumber"), "numberWithBool:", 1), 1)

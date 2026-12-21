@@ -9,6 +9,7 @@ import (
 	g "github.com/haiodo/gowt"
 	"github.com/haiodo/gowt/gfx"
 	"github.com/haiodo/gowt/gfx/cg"
+	"github.com/haiodo/gowt/internal/cocoa"
 	"github.com/haiodo/gowt/internal/jrt"
 	"github.com/haiodo/gowt/internal/windowlayer"
 	"github.com/haiodo/gowt/swt"
@@ -35,6 +36,7 @@ func attach(cv *g.CanvasView, scene *gfx.Scene, o gfx.Options) (*View, error) {
 	releaseWindowLayer := windowlayer.AddCanvas(cv.Unwrap().GetShell())
 	v.nsview = uintptr(cv.Unwrap().View.Id)
 	v.dpr = cg.BackingScale(v.nsview)
+	cocoa.PreserveCanvasClip(v.nsview)
 	v.host = cg.NewHost(cg.ViewLayer(v.nsview), v.dpr)
 	v.comp = gfx.NewCompositor(scene, cg.NewRenderer(cg.Options{TextCache: true, ShadowSprite: true, LOD: true}), v.host, o)
 	v.comp.SetCamera(gfx.Camera{Zoom: 1})

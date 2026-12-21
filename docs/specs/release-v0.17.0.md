@@ -9,3 +9,12 @@
 ## Проверки macOS
 
 В [предыдущем запуске](https://github.com/haiodo/gowt/actions/runs/50511733697) после пропуска TestTitleToolbarHeightFallback следующий тест TestSidebarHide завис на отправке задачи в главный поток. Проверить оба теста в одном процессе. Перенести пропуск с потока обработки окон в горутину теста. Проверить захват первого кадра TestGfxShotShowsEditField по артефактам CI.
+
+## Результаты локальных проверок
+
+- Windows и Linux ARM64 в UTM прошли TestBookingGeometry и TestTitleToolbarHeightFallback. На Linux использован Xvfb.
+- На macOS TestBookingGeometry прошел. В одном процессе TestTitleToolbarHeightFallback пропущен для нативной панели, затем TestSidebarHide прошел. Раньше вызов Skip завершал поток TestMain.
+- При создании редактора AllowFieldOverflow отключал обрезку изображения у родительского gfx-холста. Теперь холст сохраняет обрезку. Изменения не затрагивают обычные поля. На macOS прошли TestAllowFieldOverflow, TestGfxShotShowsEditField и TestGfxShotWaitsForFrame.
+- Проверка снимков находит 75 комплектов по три платформы. Отсутствие снимков Login останавливало Linux до сборки Docker-образа. Последующие запуски контейнеров завершались кодом 125.
+
+Для перехода на v0.17.0 нужно заменить обращения к `look.BarMetrics.Top` на `look.BarMetrics.CardTop`. При вызове из потока интерфейса `Job.Wait` возвращает ошибку. Для обработки завершения на этом потоке используется `Job.Then`.

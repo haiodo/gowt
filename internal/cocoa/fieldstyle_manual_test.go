@@ -52,6 +52,12 @@ func TestAllowFieldOverflow(t *testing.T) {
 		if msg(other, "clipsToBounds")&0xff == 0 {
 			t.Error("an unrelated SWTCanvasView lost its clipping")
 		}
+		PreserveCanvasClip(other)
+		msg(other, "addSubview:", v)
+		AllowFieldOverflow(NewNSViewOverload1(int64(v)))
+		if msg(other, "clipsToBounds")&0xff == 0 {
+			t.Error("a protected canvas lost its clipping")
+		}
 	})
 }
 

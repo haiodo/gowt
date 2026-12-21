@@ -33,6 +33,21 @@ shoot() { # <png name> <executable> [args...]
 if [ "${ONLY:-}" != apps ]; then
 for e in $(ls examples | grep -vx -e controlexample -e catalog -e apps); do
 	go build -tags gowtsnap -o "$bin/$e$ext" "./examples/$e" || { fail=1; continue; }
+	if [ "$e" = gfxpng ] && [ "${GOOS:-$(go env GOOS)}" = darwin ] && [ -z "${RUN:-}" ]; then
+		tmp=$(mktemp -d) || { fail=1; continue; }
+		png="example-$e-$label.png"
+		exe="$(pwd)/$bin/$e$ext"
+		rm -f "$out/$png"
+		if (cd "$tmp" && perl -e 'alarm 120; exec @ARGV' "$exe") >"$bin/last.log" 2>&1 &&
+			sips -g format "$tmp/hello.png" 2>/dev/null | grep -q 'format: png' &&
+			cp "$tmp/hello.png" "$out/$png"; then
+			echo "$png"
+		else
+			echo "FAILED $png"; sed 's/^/  /' "$bin/last.log" | tail -5; fail=1
+		fi
+		rm -rf "$tmp"
+		continue
+	fi
 	# The snapshot waits for a web view to finish loading by itself; the glass of theme only shows in a window server capture.
 	GOWT_SNAP_SCREEN=$([ "$e" = theme ] && echo 1 || echo 0) shoot "example-$e-$label.png" "$(pwd)/$bin/$e$ext"
 done

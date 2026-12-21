@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход и регистрация</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: Canvas; color: CanvasText; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1500px; margin: auto; padding: 48px 32px 64px; }
+  h1 { margin: 0 0 8px; font-size: 30px; }
+  p { margin: 0 0 32px; }
+  nav { display: flex; flex-wrap: wrap; gap: 20px; }
+  a { color: LinkText; }
+  h2 { scroll-margin-top: 20px; font-size: 24px; }
+  h3 { margin: 30px 0 16px; font-size: 19px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  #login .controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+  #login label { display: grid; gap: 4px; }
+  #login .comparison { max-width: 1002px; }
+  .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  figure { margin: 0; padding: 20px; background: Canvas; border: 1px solid ButtonBorder; border-radius: 12px; }
+  figcaption { margin-bottom: 16px; font-weight: 600; }
+  img { display: block; width: 100%; height: auto; }
+  .dark img { width: 85.714%; }
+  a:focus-visible { outline: 3px solid Highlight; outline-offset: 4px; }
+  @media (max-width: 700px) { main { padding: 28px 16px; } .grid { gap: 8px; } figure { padding: 8px; } figcaption { font-size: 12px; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Вход и регистрация</h1>
+  <p>Нажмите на изображение, чтобы открыть оригинал.</p>
+  <nav aria-label="Разделы"><a href="#login">Вход и регистрация</a><a href="#windows-c-comparison">История: исправление Windows</a><a href="#rules">Проверка правил</a><a href="#macos">macOS</a><a href="#windows">Windows</a><a href="#linux">Linux</a></nav>
+  <section id="login">
+    <h2>Вход и регистрация</h2>
+    <div class="controls">
+      <label>Платформа
+        <select id="auth-platform">
+          <option value="mac">macOS</option>
+          <option value="windows">Windows</option>
+          <option value="linux">Linux</option>
+          <option value="windows-dark" selected>Windows, темная тема</option>
+        </select>
+      </label>
+      <label>Режим
+        <select id="auth-mode">
+          <option value="login">Вход</option>
+          <option value="register" selected>Регистрация</option>
+        </select>
+      </label>
+      <label>Расположение подписей
+        <select id="auth-layout">
+          <option value="left">Слева</option>
+          <option value="top" selected>Сверху, 8 пт</option>
+          <option value="inside">Внутри</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid comparison">
+      <figure><figcaption>Пустая форма</figcaption><a id="auth-empty-link" href="auth/windows-dark/register-top.png"><img id="auth-empty" src="auth/windows-dark/register-top.png" alt="Регистрация, пустая форма"></a></figure>
+      <figure><figcaption>Заполненная форма</figcaption><a id="auth-filled-link" href="auth/windows-dark/register-top-filled.png"><img id="auth-filled" src="auth/windows-dark/register-top-filled.png" alt="Регистрация, заполненная форма"></a></figure>
+    </div>
+  </section>
+  <section id="windows-c-comparison">
+    <p>Для регистрации выбран вариант C: подписи сверху, интервал 8 пт.</p>
+    <h2>История: Windows, вариант C - темная тема</h2>
+    <div class="grid comparison">
+      <figure><figcaption>До исправления</figcaption><a href="registration-windows-C-dark.png"><img src="registration-windows-C-dark.png" alt="Windows, вариант C до исправления"></a></figure>
+      <figure><figcaption>После исправления</figcaption><a href="registration-windows-C-fixed-dark.png"><img src="registration-windows-C-fixed-dark.png" alt="Windows, вариант C после исправления"></a></figure>
+    </div>
+  </section>
+  <section id="rules">
+    <h2>История: проверка правил</h2>
+    <h3>Контраст подписи в Windows, темная тема</h3>
+    <div class="grid comparison">
+    <figure><figcaption>Исходная форма - контраст 1,29:1</figcaption><a href="registration-windows-B-dark.png"><img src="registration-windows-B-dark.png" alt="Исходная форма - контраст 1,29:1"></a></figure>
+    <figure><figcaption>Контрольная форма - контраст 14,30:1</figcaption><a href="rules-windows-B-dark.png"><img src="rules-windows-B-dark.png" alt="Контрольная форма - контраст 14,30:1"></a></figure>
+    </div>
+    <h3>Ошибка под повторным паролем</h3>
+    <div class="grid">
+    <figure><figcaption>macOS - пароли не совпадают</figcaption><a href="rules-mac-mismatch.png"><img src="rules-mac-mismatch.png" alt="macOS - пароли не совпадают"></a></figure>
+    <figure><figcaption>Windows - пароли не совпадают</figcaption><a href="rules-windows-mismatch.png"><img src="rules-windows-mismatch.png" alt="Windows - пароли не совпадают"></a></figure>
+    <figure><figcaption>Linux - пароли не совпадают</figcaption><a href="rules-linux-mismatch.png"><img src="rules-linux-mismatch.png" alt="Linux - пароли не совпадают"></a></figure>
+    </div>
+    <h3>Оригиналы контрольной формы</h3>
+    <ul>
+      <li>macOS: <a href="rules-mac-B.png">светлая тема</a>, <a href="rules-mac-B-dark.png">темная тема</a></li>
+      <li>Windows: <a href="rules-windows-B.png">светлая тема</a>, <a href="rules-windows-B-dark.png">темная тема</a></li>
+      <li>Linux: <a href="rules-linux-B.png">светлая тема</a>, <a href="rules-linux-B-dark.png">темная тема</a></li>
+    </ul>
+  </section>
+  <section id="macos">
+    <h2>История: macOS</h2>
+  <h3>Светлая тема - 420 пунктов</h3>
+  <div class="grid">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-A.png"><img src="registration-A.png" alt="Вариант A, светлая тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-B.png"><img src="registration-B.png" alt="Вариант B, светлая тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-C.png"><img src="registration-C.png" alt="Вариант C, светлая тема"></a></figure>
+  </div>
+  <h3>Темная тема - 360 пунктов</h3>
+  <div class="grid dark">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-A-dark.png"><img src="registration-A-dark.png" alt="Вариант A, темная тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-B-dark.png"><img src="registration-B-dark.png" alt="Вариант B, темная тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-C-dark.png"><img src="registration-C-dark.png" alt="Вариант C, темная тема"></a></figure>
+  </div>
+  </section>
+  <section id="windows">
+    <h2>История: Windows</h2>
+  <h3>Светлая тема - 420 пунктов</h3>
+  <div class="grid">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-windows-A.png"><img src="registration-windows-A.png" alt="Вариант A, светлая тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-windows-B.png"><img src="registration-windows-B.png" alt="Вариант B, светлая тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-windows-C.png"><img src="registration-windows-C.png" alt="Вариант C, светлая тема"></a></figure>
+  </div>
+  <h3>Темная тема - 360 пунктов</h3>
+  <div class="grid dark">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-windows-A-dark.png"><img src="registration-windows-A-dark.png" alt="Вариант A, темная тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-windows-B-dark.png"><img src="registration-windows-B-dark.png" alt="Вариант B, темная тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-windows-C-dark.png"><img src="registration-windows-C-dark.png" alt="Вариант C, темная тема"></a></figure>
+  </div>
+  </section>
+  <section id="linux">
+    <h2>История: Linux</h2>
+  <h3>Светлая тема - 420 пунктов</h3>
+  <div class="grid">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-linux-A.png"><img src="registration-linux-A.png" alt="Вариант A, светлая тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-linux-B.png"><img src="registration-linux-B.png" alt="Вариант B, светлая тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-linux-C.png"><img src="registration-linux-C.png" alt="Вариант C, светлая тема"></a></figure>
+  </div>
+  <h3>Темная тема - 360 пунктов</h3>
+  <div class="grid dark">
+    <figure><figcaption>A. Подписи сбоку</figcaption><a href="registration-linux-A-dark.png"><img src="registration-linux-A-dark.png" alt="Вариант A, темная тема"></a></figure>
+    <figure><figcaption>B. Подписи сверху, 4 пт</figcaption><a href="registration-linux-B-dark.png"><img src="registration-linux-B-dark.png" alt="Вариант B, темная тема"></a></figure>
+    <figure><figcaption>C. Подписи сверху, 8 пт</figcaption><a href="registration-linux-C-dark.png"><img src="registration-linux-C-dark.png" alt="Вариант C, темная тема"></a></figure>
+  </div>
+  </section>
+</main>
+<script>
+  const platform = document.getElementById('auth-platform');
+  const mode = document.getElementById('auth-mode');
+  const layout = document.getElementById('auth-layout');
+  function updateAuthImages() {
+    const base = 'auth/' + platform.value + '/' + mode.value + '-' + layout.value;
+    for (const [state, suffix] of [['empty', ''], ['filled', '-filled']]) {
+      const path = base + suffix + '.png';
+      const image = document.getElementById('auth-' + state);
+      image.src = path;
+      image.alt = mode.options[mode.selectedIndex].text + ', ' + platform.options[platform.selectedIndex].text + ', подписи: ' + layout.options[layout.selectedIndex].text + ', ' + (state === 'empty' ? 'пустая форма' : 'заполненная форма');
+      document.getElementById('auth-' + state + '-link').href = path;
+    }
+  }
+  for (const control of [platform, mode, layout]) control.addEventListener('change', updateAuthImages);
+</script>
+</body>
+</html>

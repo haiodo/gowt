@@ -43,7 +43,7 @@ if err != nil {
 |---|---|
 | a column | `gowt.VBox(children...)`; a Window, Group, Tab page and Scroll content are columns too |
 | a row | `gowt.HBox(children...)`, one column per child |
-| a form: label | control rows | `gowt.Fields(gowt.Field("Name", control)...)`, labels trailing on macOS, leading elsewhere |
+| a form with labels beside controls | `gowt.Fields(gowt.Field("Name", control)...)`, labels trailing on macOS, leading elsewhere |
 | a table of cells | `gowt.Grid(columns, children...)` |
 | a row that wraps | `gowt.Flow(children...)` |
 | children sharing the space equally, or one filling it | `gowt.Fill(children...)`, `Fill(gowt.Vertical(), ...)` |
@@ -58,6 +58,16 @@ if err != nil {
 | a part whose failure shows in place | `gowt.Boundary(children...)`, `Failed(func(err, reset) Option)`; see [events.md](events.md#boundary-errors-shown-in-place) |
 
 `Gap(points)` is the space between children (default `Spacing.SM`), `Padding(points)` the space from the container's edge (default `Spacing.PageMargin` for a Window and a Tab page, `Spacing.SM` for a Group, 0 elsewhere).
+
+## Input forms
+
+- For new forms, put the label above the input and a wrapping error below it. Use the default `VBox` gap of `Spacing.SM` (8 points at base density) and `Spacing.MD` between groups. In a box or grid, let the input and its containers fill the width with `GrowX()`.
+- For a [floating label](../examples/login/main.go), apply `GrowX()` to the canvas. Size the input created by `CanvasView.AddChild` with `SetChildBounds`. A canvas has no layout.
+- Use one label string for the visible `Label` and the input's `AccessibleLabel`. Keep the label visible after typing. Use `Border()` when a text field blends into its background.
+- Show the correction under the field it applies to. Give the message `Wrap()` and room to grow. Flush pending bindings with `app.Flush()` before measuring the updated form.
+- Check labels and errors in both appearances. Aim for at least 4.5:1 for normal text. Share `Adaptive` foreground colors by role when the system colors fail this check.
+
+[Registration examples](specs/registration.html) and [measurements](specs/defaults.md#проверка-правил-оформления-на-примере-регистрации).
 
 ## Placement
 

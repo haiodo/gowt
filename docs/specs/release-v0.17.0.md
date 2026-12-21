@@ -12,6 +12,8 @@
 
 ## Результаты локальных проверок
 
+- GitHub Actions для da964ed2 завершился с ошибками Linux, Windows и macOS. Проверки robust и vuln прошли. В журнале macOS повторились зависание TestSidebarHide и выход изображения за границы холста в TestGfxShotShowsEditField.
+- Исправления находятся в локальных коммитах 344c4a90 и 78c146f2. Прошли xcheck, api-check, licence-check, docs-counts, map-check, shot-check и go vet для затронутых пакетов. Проверка итогового коммита на GitHub остается условием выпуска.
 - Windows и Linux ARM64 в UTM прошли TestBookingGeometry и TestTitleToolbarHeightFallback. На Linux использован Xvfb.
 - На macOS TestBookingGeometry прошел. В одном процессе TestTitleToolbarHeightFallback пропущен для нативной панели, затем TestSidebarHide прошел. Раньше вызов Skip завершал поток TestMain.
 - При создании редактора AllowFieldOverflow отключал обрезку изображения у родительского gfx-холста. Теперь холст сохраняет обрезку. Изменения не затрагивают обычные поля. На macOS прошли TestAllowFieldOverflow, TestGfxShotShowsEditField и TestGfxShotWaitsForFrame.

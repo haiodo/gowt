@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v0.17.0 (2026-12-21)
+
+- New: `examples/login` shows sign-in and registration with left-aligned, stacked and floating field labels.
+- Fixed: the flight selector in `examples/booker` stays within the window when resized on Windows.
+- Fixed: macOS windows with frequently updated labels use a shared backing layer to reduce memory use. Windows with `gfx/view` keep independent layers unless floating panes require a shared layer.
+- Fixed: styling password fields on macOS preserves the secure text cell.
+- Fixed: opening a text editor over a macOS `gfx/view` canvas keeps the scene clipped to its bounds.
+- Fixed: Windows dark tabs, label contrast and hints in borderless text fields now follow the active theme.
+- Changed: `Job.Wait` returns an error on the UI thread to prevent deadlock. Use `Job.Then` for completion callbacks.
 - Changed: on Windows and Linux the `look.SetSidebar` and `look.SetInspector` cards always start at the 7-point top card inset and the fallback `look.SetToolbar` rows sit in their headers; `look.SetSidebarFullHeight`, `look.SetContentFullHeight`, `look.SetInspectorContentFullHeight` and `look.SetInspectorFullHeight` are macOS-only no-ops there, and no call is needed to put the rows over the cards. Breaking change: `look.BarMetrics.Top` is renamed `CardTop` and names the top of the cards, the y of the toolbar rows.
 - Fixed: on Windows and Linux the fallback `look.SetToolbar` rows reserve their height as the top margin of the content, sidebar and inspector pane layouts, so the pane content starts below the header rows, and the Linux header rows clip to the card's rounded top corners.
 - New: `look.SetToolbarTrailingInset(w, points)` adds a trailing inset in points to the content and inspector toolbar groups, default 0, negative treated as 0: on macOS the trailing content and inspector items move `points` left, and on Windows and Linux the fallback content bar row and inspector strip use `Scaled(8+points)` right padding. The sidebar row, `SidebarTrailing` and `SidebarEnd` keep their places, and the value is kept across `SetToolbar`, resize, pane visibility changes and theme switches.

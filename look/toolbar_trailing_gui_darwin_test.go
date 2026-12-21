@@ -306,7 +306,7 @@ func TestToolbarTrailingInset(t *testing.T) {
 				scale := float64(img.Bounds().Dx()) / float64(w.Unwrap().GetBounds().Width)
 				right, ok := toolbarGlyphRight(img, last.Bounds, float64(card.Bounds[0]+card.Bounds[2]), scale)
 				if !ok {
-					fail("%s: no icon ink in %s bounds %v", step, lastID, last.Bounds)
+					fail("%s: no icon ink in %s bounds %v\n%s", step, lastID, last.Bounds, toolbarDump(w))
 					return
 				}
 				gap := float64(card.Bounds[0]+card.Bounds[2]) - right
@@ -391,7 +391,7 @@ func TestToolbarTrailingInset(t *testing.T) {
 					comment := node("narrow", "comment").Bounds
 					inspector := node("narrow", "inspector-pane").Bounds
 					if comment[0]+comment[2] > inspector[0] {
-						fail("narrow: comment %v crosses inspector %v", comment, inspector)
+						fail("narrow: comment %v crosses inspector %v\n%s", comment, inspector, toolbarDump(w))
 					}
 					checkGap("narrow", "content-card", "comment", 4, "trailing-inset-narrow-light.png")
 					checkGap("narrow", "inspector-card", "hide-inspector", 4, "trailing-inset-narrow-inspector-light.png")

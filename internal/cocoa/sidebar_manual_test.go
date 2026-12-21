@@ -318,6 +318,7 @@ func TestToolbarInspectorSeparator(t *testing.T) {
 
 func TestInspectorDivider(t *testing.T) {
 	onMain(func() {
+		initAssociated()
 		sv := msg(msg(class("NSSplitView"), "alloc"), "init")
 		defer msg(sv, "release")
 		msg(sv, "setVertical:", 1)
@@ -325,6 +326,10 @@ func TestInspectorDivider(t *testing.T) {
 			msg(sv, "addSubview:", msg(msg(msg(class("NSView"), "alloc"), "init"), "autorelease"))
 		}
 		msgRectOnly(sv, sel("setFrame:"), NSRect{Width: 900})
+		parent := msg(msg(class("NSView"), "alloc"), "init")
+		defer msg(parent, "release")
+		msgRectOnly(parent, sel("setFrame:"), NSRect{Width: 900, Height: 600})
+		msg(parent, "addSubview:", sv)
 		// The view is in no window, so its window is 0.
 		inspectorSplits[0] = sv
 		defer delete(inspectorSplits, 0)
@@ -335,6 +340,14 @@ func TestInspectorDivider(t *testing.T) {
 		SetInspectorDivider(v, 640, false)
 		if w := first.Frame().Width; w != 640 {
 			t.Errorf("divider at 640: first pane %.1f wide", w)
+		}
+		msgRectOnly(parent, sel("setFrame:"), NSRect{Width: 800, Height: 600})
+		if width := NewNSViewOverload1(int64(sv)).Frame().Width; width != 900 || first.Frame().Width != 640 {
+			t.Errorf("parent resized after positioning: tracker %.1f, divider %.1f", width, first.Frame().Width)
+		}
+		SetInspectorDivider(v, 540, false)
+		if width := NewNSViewOverload1(int64(sv)).Frame().Width; width != 800 || first.Frame().Width != 540 {
+			t.Errorf("resized tracker width %.1f, divider %.1f", width, first.Frame().Width)
 		}
 		SetInspectorDivider(v, 900, true)
 		if msg(second, "isHidden")&0xff == 0 || msg(sv, "isSubviewCollapsed:", second)&0xff == 0 {

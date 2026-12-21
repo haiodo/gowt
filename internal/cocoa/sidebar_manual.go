@@ -413,7 +413,6 @@ func InstallInspectorTracker(view *NSView) {
 	r := NewNSViewOverload1(int64(theme)).Bounds()
 	r.Height = 0
 	msgRectOnly(sv, sel("setFrame:"), r)
-	msg(sv, "setAutoresizingMask:", 2) // NSViewWidthSizable
 	msg(theme, "addSubview:positioned:relativeTo:", sv, windowBelowArg, content)
 	msg(sv, "release")
 	inspectorSplits[w] = sv
@@ -433,6 +432,11 @@ func SetInspectorDivider(view *NSView, x float64, hidden bool) {
 		return
 	}
 	w := msg(uintptr(view.Id), "window")
+	if parent := msg(sv, "superview"); parent != 0 {
+		r := NewNSViewOverload1(int64(parent)).Bounds()
+		r.Height = 0
+		msgRectOnly(sv, sel("setFrame:"), r)
+	}
 	inspectorDividers[w] = inspectorDividerInfo{x: x, hidden: hidden}
 	pane := msg(msg(sv, "subviews"), "objectAtIndex:", 1)
 	if hidden != (msg(pane, "isHidden")&0xff != 0) {
@@ -788,6 +792,10 @@ func DescribeSidebarToolbar(view *NSView) string {
 		return fmt.Sprintf("x %.1f width %.1f right %.1f", r.X, r.Width, r.X+r.Width)
 	}
 	out := ""
+	if sv := inspectorSplits[w]; sv != 0 {
+		subs := msg(sv, "subviews")
+		out += "inspector tracker " + frame(sv) + " first pane " + frame(msg(subs, "objectAtIndex:", 0)) + "\n"
+	}
 	if b := msg(w, "standardWindowButton:", 2); b != 0 {
 		out += "zoom button " + frame(b) + "\n"
 	}

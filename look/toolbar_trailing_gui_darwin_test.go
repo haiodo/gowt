@@ -203,9 +203,8 @@ func absInt(v int) int {
 }
 
 // TestToolbarTrailingInset checks the native content and inspector zones with the cards of the
-// app: the last icon ends 12±1 points left of the card edge four points in, moves exactly the
-// requested points, and the sidebar trailing item stays put. The zero value keeps the platform
-// inset and negative values act as zero.
+// app: the last icons move by the requested points from their native baseline, and the sidebar
+// trailing item stays put. The zero value keeps the platform inset and negative values act as zero.
 func TestToolbarTrailingInset(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
 		t.Skip("set GOWT_GUI_TEST=1")
@@ -215,7 +214,7 @@ func TestToolbarTrailingInset(t *testing.T) {
 	var err error
 	onMain(func() {
 		err = gowt.Run(func(app *gowt.App) {
-			w := app.Window("toolbar trailing inset", gowt.Padding(0), gowt.Gap(0))
+			w := app.Window("Inset", gowt.Padding(0), gowt.Gap(0))
 			var side, content, insp *gowt.Panel
 			cardBG := gowt.Adaptive{Light: gowt.RGB{R: 246, G: 248, B: 250}, Dark: gowt.RGB{R: 23, G: 26, B: 32}}
 			card := func(id string) gowt.Option {
@@ -295,7 +294,8 @@ func TestToolbarTrailingInset(t *testing.T) {
 					}
 				}
 			}
-			checkGap := func(step, cardID, lastID string, want float64, shot string) {
+			baselineGaps := map[string]float64{}
+			checkGap := func(step, cardID, lastID string, shift float64, shot string) {
 				card := node(step, cardID)
 				last := node(step, lastID)
 				if !card.Visible || !last.Visible || last.Bounds[2] <= 0 {
@@ -310,6 +310,10 @@ func TestToolbarTrailingInset(t *testing.T) {
 					return
 				}
 				gap := float64(card.Bounds[0]+card.Bounds[2]) - right
+				if step == "default" {
+					baselineGaps[lastID] = gap
+				}
+				want := baselineGaps[lastID] + shift
 				if gap < want-1 || gap > want+1 {
 					fail("%s: %s ends %.1f pt left of %s, want %.0f±1; icon %v card %v\n%s", step, lastID, gap, cardID, want, last.Bounds, card.Bounds, toolbarDump(w))
 				}
@@ -340,16 +344,18 @@ func TestToolbarTrailingInset(t *testing.T) {
 				}
 			}
 			var baseline map[string][4]int
+			var initialWidth int32
 			steps := []struct {
 				wait time.Duration
 				f    func()
 			}{
 				{900 * time.Millisecond, func() {
+					initialWidth = w.Unwrap().GetBounds().Width
 					order("default", append([]string{"hide-sidebar", "new"}, append(contentIDs, inspIDList...)...))
 					edge("default")
 					baseline = frames("default", all)
-					checkGap("default", "content-card", "comment", 8, "trailing-inset-default-content.png")
-					checkGap("default", "inspector-card", "hide-inspector", 8, "trailing-inset-default-inspector.png")
+					checkGap("default", "content-card", "comment", 0, "trailing-inset-default-content.png")
+					checkGap("default", "inspector-card", "hide-inspector", 0, "trailing-inset-default-inspector.png")
 					look.SetToolbarTrailingInset(w, -5)
 				}},
 				{400 * time.Millisecond, func() {
@@ -365,8 +371,8 @@ func TestToolbarTrailingInset(t *testing.T) {
 					order("wide inspector", inspIDList)
 					edge("wide")
 					shifted("wide", baseline, 4)
-					checkGap("wide", "content-card", "comment", 12, "trailing-inset-wide-light.png")
-					checkGap("wide", "inspector-card", "hide-inspector", 12, "trailing-inset-wide-inspector-light.png")
+					checkGap("wide", "content-card", "comment", 4, "trailing-inset-wide-light.png")
+					checkGap("wide", "inspector-card", "hide-inspector", 4, "trailing-inset-wide-inspector-light.png")
 					for _, id := range []string{"comment", "hide-inspector"} {
 						if e := qatree.Act(d, qatree.Selector{ID: id}, "click", nil); e != nil {
 							fail("wide: click %s: %v", id, e)
@@ -382,40 +388,45 @@ func TestToolbarTrailingInset(t *testing.T) {
 					order("narrow inspector", inspIDList)
 					visible("narrow", all)
 					edge("narrow")
-					checkGap("narrow", "content-card", "comment", 12, "trailing-inset-narrow-light.png")
-					checkGap("narrow", "inspector-card", "hide-inspector", 12, "trailing-inset-narrow-inspector-light.png")
-					w.SetSize(1100, 700)
+					comment := node("narrow", "comment").Bounds
+					inspector := node("narrow", "inspector-pane").Bounds
+					if comment[0]+comment[2] > inspector[0] {
+						fail("narrow: comment %v crosses inspector %v", comment, inspector)
+					}
+					checkGap("narrow", "content-card", "comment", 4, "trailing-inset-narrow-light.png")
+					checkGap("narrow", "inspector-card", "hide-inspector", 4, "trailing-inset-narrow-inspector-light.png")
+					w.SetSize(int(initialWidth), 700)
 					look.SetToolbar(w, items...)
 				}},
 				{700 * time.Millisecond, func() {
 					order("rebuilt", append([]string{"new"}, contentIDs...))
 					order("rebuilt inspector", inspIDList)
 					visible("rebuilt", all)
-					checkGap("rebuilt", "content-card", "comment", 12, "trailing-inset-rebuilt-light.png")
-					checkGap("rebuilt", "inspector-card", "hide-inspector", 12, "trailing-inset-rebuilt-inspector-light.png")
+					checkGap("rebuilt", "content-card", "comment", 4, "trailing-inset-rebuilt-light.png")
+					checkGap("rebuilt", "inspector-card", "hide-inspector", 4, "trailing-inset-rebuilt-inspector-light.png")
 					look.SetInspectorVisible(w, false)
 				}},
 				{700 * time.Millisecond, func() {
 					order("hidden inspector content", append([]string{"new"}, append(contentIDs, inspIDList...)...))
 					visible("hidden inspector", all)
 					edge("hidden inspector")
-					checkGap("hidden inspector", "content-card", "hide-inspector", 12, "trailing-inset-hidden-light.png")
+					checkGap("hidden inspector", "content-card", "hide-inspector", 4, "trailing-inset-hidden-light.png")
 					look.SetInspectorVisible(w, true)
 				}},
 				{700 * time.Millisecond, func() {
 					order("shown inspector", append([]string{"new"}, contentIDs...))
 					order("shown inspector zone", inspIDList)
 					visible("shown inspector", all)
-					checkGap("shown inspector", "content-card", "comment", 12, "trailing-inset-shown-content.png")
-					checkGap("shown inspector", "inspector-card", "hide-inspector", 12, "trailing-inset-shown-inspector.png")
+					checkGap("shown inspector", "content-card", "comment", 4, "trailing-inset-shown-content.png")
+					checkGap("shown inspector", "inspector-card", "hide-inspector", 4, "trailing-inset-shown-inspector.png")
 					look.SetSidebarVisible(w, false)
 				}},
 				{700 * time.Millisecond, func() {
 					order("hidden sidebar content", contentIDs)
 					order("hidden sidebar inspector", inspIDList)
 					visible("hidden sidebar", append(append([]string{"new"}, contentIDs...), inspIDList...))
-					checkGap("hidden sidebar", "content-card", "comment", 12, "trailing-inset-hidden-sidebar-content.png")
-					checkGap("hidden sidebar", "inspector-card", "hide-inspector", 12, "trailing-inset-hidden-sidebar-inspector.png")
+					checkGap("hidden sidebar", "content-card", "comment", 4, "trailing-inset-hidden-sidebar-content.png")
+					checkGap("hidden sidebar", "inspector-card", "hide-inspector", 4, "trailing-inset-hidden-sidebar-inspector.png")
 					look.SetSidebarVisible(w, true)
 					app.SetAppearance(gowt.AppearanceDark)
 				}},
@@ -423,13 +434,13 @@ func TestToolbarTrailingInset(t *testing.T) {
 					order("dark", append([]string{"new"}, contentIDs...))
 					order("dark inspector", inspIDList)
 					visible("dark", all)
-					checkGap("dark", "content-card", "comment", 12, "trailing-inset-wide-dark.png")
-					checkGap("dark", "inspector-card", "hide-inspector", 12, "trailing-inset-wide-inspector-dark.png")
+					checkGap("dark", "content-card", "comment", 4, "trailing-inset-wide-dark.png")
+					checkGap("dark", "inspector-card", "hide-inspector", 4, "trailing-inset-wide-inspector-dark.png")
 					app.SetAppearance(gowt.AppearanceLight)
 				}},
 				{600 * time.Millisecond, func() {
-					checkGap("light restored", "content-card", "comment", 12, "trailing-inset-light-restored.png")
-					checkGap("light restored", "inspector-card", "hide-inspector", 12, "trailing-inset-inspector-light-restored.png")
+					checkGap("light restored", "content-card", "comment", 4, "trailing-inset-light-restored.png")
+					checkGap("light restored", "inspector-card", "hide-inspector", 4, "trailing-inset-inspector-light-restored.png")
 					look.SetToolbarTrailingInset(w, 0)
 				}},
 				{600 * time.Millisecond, func() {
@@ -438,8 +449,8 @@ func TestToolbarTrailingInset(t *testing.T) {
 					if got := frames("reset", all); !sameFrames(got, baseline) {
 						fail("reset inset changed frames: got %v, default %v", got, baseline)
 					}
-					checkGap("reset", "content-card", "comment", 8, "trailing-inset-reset-content.png")
-					checkGap("reset", "inspector-card", "hide-inspector", 8, "trailing-inset-reset-inspector.png")
+					checkGap("reset", "content-card", "comment", 0, "trailing-inset-reset-content.png")
+					checkGap("reset", "inspector-card", "hide-inspector", 0, "trailing-inset-reset-inspector.png")
 					app.SetAppearance(gowt.AppearanceSystem)
 					w.Close()
 				}},

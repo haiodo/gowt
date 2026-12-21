@@ -28,13 +28,14 @@ func TestPanesOverlayGfxZOrder(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
 		t.Skip("set GOWT_GUI_TEST=1")
 	}
+	t.Setenv("GOWT_SNAP_LAYERS", "1")
 	overlayOn := runOverlayApp(t, true, func(w *gowt.Window, side, content, insp *gowt.Panel) {
 		if !cocoa.WantsLayer(w.Unwrap().View.Id) {
 			t.Error("overlay left the window content view without a backing layer")
 		}
 		panes := map[string]*gowt.Panel{"side": side, "content": content, "insp": insp}
 		checkPaneOrder(t, paneOrder(content, side, insp), "shown")
-		img, width := capturePNG(t, w, "overlay.png")
+		img, width := captureOverlayPNG(t, w, "overlay.png")
 		checkPaneColors(t, img, paneRects(w, panes), width)
 		look.SetSidebarVisible(w, false)
 		look.SetSidebarVisible(w, true)
@@ -52,6 +53,7 @@ func TestPanesOverlayToggleAndOrder(t *testing.T) {
 	if os.Getenv("GOWT_GUI_TEST") == "" {
 		t.Skip("set GOWT_GUI_TEST=1")
 	}
+	t.Setenv("GOWT_SNAP_LAYERS", "1")
 	overlayOn := runOverlayApp(t, false, func(w *gowt.Window, side, content, insp *gowt.Panel) {
 		panes := map[string]*gowt.Panel{"side": side, "content": content, "insp": insp}
 		if !cocoa.WantsLayer(w.Unwrap().View.Id) {
@@ -63,14 +65,14 @@ func TestPanesOverlayToggleAndOrder(t *testing.T) {
 		if cocoa.WantsLayer(w.Unwrap().View.Id) {
 			t.Error("SetPanesOverlay(false) left the content view layer-backed")
 		}
-		img, width := capturePNG(t, w, "overlay-off.png")
+		img, width := captureOverlayPNG(t, w, "overlay-off.png")
 		checkPaneColors(t, img, paneRects(w, panes), width)
 		look.SetPanesOverlay(w, true)
 		if !cocoa.WantsLayer(w.Unwrap().View.Id) {
 			t.Error("SetPanesOverlay(true) again left the content view without a backing layer")
 		}
 		checkPaneOrder(t, paneOrder(content, side, insp), "overlay again")
-		img, width = capturePNG(t, w, "overlay-on-again.png")
+		img, width = captureOverlayPNG(t, w, "overlay-on-again.png")
 		checkPaneColors(t, img, paneRects(w, panes), width)
 	})
 	if !overlayOn {
@@ -88,6 +90,9 @@ func runOverlayApp(t *testing.T, overlayFirst bool, act func(*gowt.Window, *gowt
 	onMain(func() {
 		err = gowt.Run(func(app *gowt.App) {
 			w := app.Window("overlay z-order")
+			if !cocoa.WantsLayer(w.Unwrap().View.Id) {
+				t.Error("new window content view has no backing layer")
+			}
 			var side, content, insp *gowt.Panel
 			w.Add(
 				gowt.VBox(gowt.Ref(&side), gowt.Canvas(fillRed, gowt.Grow())),
@@ -168,6 +173,21 @@ func checkPaneOrder(t *testing.T, idx []int, when string) {
 	if idx[0] > idx[1] || idx[0] > idx[2] {
 		t.Errorf("%s: content view above a pane in subview order %v", when, idx)
 	}
+}
+
+func captureOverlayPNG(t *testing.T, w *gowt.Window, name string) (image.Image, int32) {
+	t.Helper()
+	done := qaview.Request(w.Unwrap())
+	deadline := time.Now().Add(3 * time.Second)
+	for !done() && time.Now().Before(deadline) {
+		qaview.Request(w.Unwrap())
+		w.Unwrap().GetDisplay().ReadAndDispatch()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !done() {
+		t.Error("gfx frame did not finish")
+	}
+	return capturePNG(t, w, name)
 }
 
 // capturePNG screenshots the window and decodes the PNG; the second value is the window width in
@@ -569,4 +589,43 @@ func checkPaneColors(t *testing.T, img image.Image, rects map[string][4]int32, w
 			}
 		}
 	}
+}
+
+func TestWindowLayerCanvasLifecycle(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var overlayAvailable bool
+	onMain(func() {
+		if err := gowt.Run(func(app *gowt.App) {
+			w := app.Window("window layer lifecycle")
+			defer w.Close()
+			shell := w.Unwrap()
+			check := func(want bool) {
+				t.Helper()
+				if got := cocoa.WantsLayer(shell.View.Id); got != want {
+					t.Errorf("window layer = %v, want %v", got, want)
+				}
+			}
+			check(true)
+			look.SetPanesOverlay(w, true)
+			overlayAvailable, _ = shell.GetDataKey("look.panesOverlay").(bool)
+			var first, second *viewpkg.View
+			w.Add(viewpkg.New(greenScene(), func(v *viewpkg.View) { first = v }))
+			check(overlayAvailable)
+			w.Add(viewpkg.New(greenScene(), func(v *viewpkg.View) { second = v }))
+			check(overlayAvailable)
+			look.SetPanesOverlay(w, false)
+			check(false)
+			first.Canvas().Unwrap().Dispose()
+			check(false)
+			second.Canvas().Unwrap().Dispose()
+			check(true)
+			look.SetPanesOverlay(w, true)
+			look.SetPanesOverlay(w, false)
+			check(true)
+		}); err != nil {
+			t.Error(err)
+		}
+	})
 }

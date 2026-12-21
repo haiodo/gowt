@@ -14,6 +14,7 @@ import (
 
 	"github.com/haiodo/gowt/internal/jrt"
 	"github.com/haiodo/gowt/internal/shot"
+	"github.com/haiodo/gowt/internal/windowlayer"
 	"github.com/haiodo/gowt/rx"
 	"github.com/haiodo/gowt/swt"
 )
@@ -781,6 +782,7 @@ func (w *Window) SetTopInset(points int) {
 // Options: Gap, Padding, children; the placement options do not apply.
 func (a *App) Window(title string, opts ...Option) *Window {
 	s := swt.NewShellDisplayStyle(a.display, swt.SHELL_TRIM)
+	windowlayer.Init(s)
 	s.SetText(title)
 	fluentShell(s)
 	a.badgeWindow(s)

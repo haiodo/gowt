@@ -8,15 +8,13 @@ func LayerBacked(view int64) {
 	msg(uintptr(view), "setWantsLayer:", 1)
 }
 
-// SetLayerBacked turns the backing layer of view on or off. look uses it on the window content view
-// while panes float over the content: a layer-backed gfx canvas inside a tree that draws into the
-// window backing store composites its CALayer above the panes whatever the NSView order.
+// SetLayerBacked changes whether a view owns a backing layer.
 func SetLayerBacked(view int64, on bool) {
 	if on {
 		LayerBacked(view)
 		return
 	}
-	if msg(uintptr(view), "wantsLayer") != 0 {
+	if WantsLayer(view) {
 		msg(uintptr(view), "setWantsLayer:", 0)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/haiodo/gowt/internal/cocoa"
 	"github.com/haiodo/gowt/internal/jrt"
 	"github.com/haiodo/gowt/internal/qaview"
+	"github.com/haiodo/gowt/internal/windowlayer"
 	"github.com/haiodo/gowt/rx"
 	"github.com/haiodo/gowt/swt"
 )
@@ -37,14 +38,7 @@ func setFullSizeContent(s *swt.Shell, on bool) {
 	s.Layout()
 }
 
-// panesOverlayLayer makes the window content view layer-backed while panes float over the content:
-// a layer-backed gfx canvas inside a tree that paints into the window backing store composites its
-// CALayer above the panes whatever the NSView order, and Control.MoveBelow reorders only NSViews.
-// One layer tree for the whole content view makes AppKit keep sibling order in the layers. Off
-// restores the default backing-store rendering; a view that set wantsLayer itself keeps its layer.
-func panesOverlayLayer(s *swt.Shell, on bool) {
-	cocoa.SetLayerBacked(s.View.Id, on)
-}
+func panesOverlayLayer(s *swt.Shell, on bool) { windowlayer.SetOverlay(s, on) }
 
 // clearBackground makes the composite paint nothing of its own and lets its children inherit that, the SWT
 // way (alpha-0 background plus INHERIT_FORCE), so a backdrop behind it stays visible.

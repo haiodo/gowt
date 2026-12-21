@@ -10,6 +10,7 @@ import (
 	"github.com/haiodo/gowt/gfx"
 	"github.com/haiodo/gowt/gfx/cg"
 	"github.com/haiodo/gowt/internal/jrt"
+	"github.com/haiodo/gowt/internal/windowlayer"
 	"github.com/haiodo/gowt/swt"
 )
 
@@ -31,6 +32,7 @@ func traceOut(format string, a ...any) { cg.Tracef(format, a...) }
 
 func attach(cv *g.CanvasView, scene *gfx.Scene, o gfx.Options) (*View, error) {
 	v := &View{cv: cv, scene: scene}
+	releaseWindowLayer := windowlayer.AddCanvas(cv.Unwrap().GetShell())
 	v.nsview = uintptr(cv.Unwrap().View.Id)
 	v.dpr = cg.BackingScale(v.nsview)
 	v.host = cg.NewHost(cg.ViewLayer(v.nsview), v.dpr)
@@ -75,6 +77,7 @@ func attach(cv *g.CanvasView, scene *gfx.Scene, o gfx.Options) (*View, error) {
 		}
 		v.comp.Close()
 		v.host.Close()
+		releaseWindowLayer()
 	})
 	return v, nil
 }

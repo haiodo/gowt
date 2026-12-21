@@ -28,7 +28,7 @@ Packages: `.`.
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
 | App entry, event loop, `Run`, timers, jobs | `gowt.go`, `jobs.go`, `on.go`, `bind.go` | `quit_darwin.go`, `quit_other.go` | `gowt_test.go`, `jobs_gui_test.go`, `quit_*_test.go` | `cmd/hellogowt`, `cmd/gowtdemo`; [events.md](events.md) |
-| Window, activation, single instance | `gowt.go`, `singleinstance_socket.go`, `openfiles.go` | `singleinstance_{darwin,linux,windows}.go` | `openfiles_test.go`, `singleinstance_socket_test.go` | `cmd/finderdemo`; [windows-layouts.md](windows-layouts.md) |
+| Window, activation, single instance | `gowt.go`, `singleinstance_socket.go`, `openfiles.go` | `singleinstance_{darwin,linux,windows}.go`, `internal/windowlayer/windowlayer_{darwin,other}.go` | `openfiles_test.go`, `look/panes_overlay_gui_darwin_test.go`, `singleinstance_socket_test.go` | `cmd/finderdemo`; [windows-layouts.md](windows-layouts.md) |
 | Options, placement, `Ref`/`Init` | `gowt.go`, `sizehint.go`, `spacing.go`, `density.go` | `density_sys.go`, `mono_{linux,other}.go`, `style_{linux,other}.go`, `fit_{linux,other}.go` | `sizehint_gui_test.go`, `spacing_test.go`, `density_test.go` | [agents.md](agents.md) "Placement" |
 | Reactive bindings, `Each` | `bind.go`, `each.go` | - | `bind_test.go`, `each_test.go`, `each_gui_test.go` | `examples/counter`, `examples/timer`; [events.md](events.md) |
 | Named stores, snapshot/restore, remembered windows and controls (Tabs, Tree, Scroll) | `store.go`, `remember.go` | - | `store_test.go`, `remember_gui_test.go` | `examples/livereload`; [agents.md](agents.md#store-and-snapshot) |
@@ -169,7 +169,7 @@ Packages: `swt`, `swt/swtreflect`.
 `syscall.SyscallN` by default), `internal/gtk` (GTK 3/GLib/Pango/cairo, purego by default, GIR-generated),
 all with opt-in direct cgo. `internal/webkit` (WebKitGTK 4.1, GIR-generated). Architecture: [internals.md](internals.md).
 
-Packages: `internal/cocoa`, `internal/win32`, `internal/gtk`, `internal/webkit`, `internal/jrt`, `internal/jrthttp`, `internal/dbus`.
+Packages: `internal/cocoa`, `internal/win32`, `internal/gtk`, `internal/webkit`, `internal/jrt`, `internal/jrthttp`, `internal/dbus`, `internal/windowlayer`.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|

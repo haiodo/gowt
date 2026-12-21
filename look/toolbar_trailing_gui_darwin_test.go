@@ -381,6 +381,8 @@ func TestToolbarTrailingInset(t *testing.T) {
 					if clicks["comment"] != 1 || clicks["hide-inspector"] != 1 {
 						fail("wide: clicks %v, want one comment and one hide-inspector", clicks)
 					}
+					// AppKit reserves title space at narrow widths, independently of the inset.
+					look.SetTitleVisible(w, false)
 					w.SetSize(900, 700)
 				}},
 				{700 * time.Millisecond, func() {
@@ -396,6 +398,7 @@ func TestToolbarTrailingInset(t *testing.T) {
 					checkGap("narrow", "content-card", "comment", 4, "trailing-inset-narrow-light.png")
 					checkGap("narrow", "inspector-card", "hide-inspector", 4, "trailing-inset-narrow-inspector-light.png")
 					w.SetSize(int(initialWidth), 700)
+					look.SetTitleVisible(w, true)
 					look.SetToolbar(w, items...)
 				}},
 				{700 * time.Millisecond, func() {

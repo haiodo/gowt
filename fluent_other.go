@@ -27,3 +27,7 @@ func fluentShell(*swt.Shell) {}
 func controlHeight(opts []Option) []Option { return opts }
 
 func fluentRange(opts []Option) []Option { return opts }
+
+func fluentTabs(*swt.TabFolder) {}
+
+func platformSingleHint(*swt.Text) {}

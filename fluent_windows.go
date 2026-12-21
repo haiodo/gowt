@@ -14,8 +14,10 @@ const textHeightDips = 32
 
 // fluentText gives a Text the Windows 11 text box look; noBorder (NoBorder) keeps the plain edit.
 func fluentText(t *TextView, noBorder bool) {
+	defer platformSingleHint(t.t)
 	overlayScroll(&t.t.Control)
 	if noBorder {
+		fluent.BareColors(t.t)
 		if t.aff != nil && t.aff.shown() {
 			fluent.Bare(t.t)
 		}
@@ -155,3 +157,5 @@ func fluentRange(opts []Option) []Option {
 		return nil
 	}))
 }
+
+func fluentTabs(f *swt.TabFolder) { fluent.Tabs(f) }

@@ -48,8 +48,9 @@ func (r *tabRenderer) palette() tabPalette {
 		shade = 0.25
 	}
 	p.strip = mixRGB(p.base, RGB{}, shade)
-	p.hover = mixRGB(p.strip, p.fg, 0.08)
 	p.dim = secondaryText()
+	p.fg, p.dim = tabTextColors(r.f, p.fg, p.dim, p.base, p.strip)
+	p.hover = mixRGB(p.strip, p.fg, 0.08)
 	p.line = tabSeparator(d, p.strip, p.fg, dark)
 	p.accent = tabAccent(d, dark)
 	return p

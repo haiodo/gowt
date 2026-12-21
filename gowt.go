@@ -1012,6 +1012,7 @@ func (t *TextView) SetHint(s string) {
 		return
 	}
 	t.t.SetMessage(s)
+	platformSingleHint(t.t)
 	if t.t.GetStyle()&swt.MULTI != 0 {
 		multiHint(t.t)
 	}

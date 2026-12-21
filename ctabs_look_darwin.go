@@ -5,6 +5,8 @@ import (
 	"github.com/haiodo/gowt/swt"
 )
 
+func tabTextColors(_ *swt.CTabFolder, fg, dim, _, _ RGB) (RGB, RGB) { return fg, dim }
+
 func overRGB(c [4]float64, bg RGB) RGB {
 	m := func(f float64, b uint8) uint8 { return uint8(255*f*c[3] + float64(b)*(1-c[3]) + 0.5) }
 	return RGB{m(c[0], bg.R), m(c[1], bg.G), m(c[2], bg.B)}

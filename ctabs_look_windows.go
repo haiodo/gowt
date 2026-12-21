@@ -2,8 +2,22 @@ package gowt
 
 import (
 	"github.com/haiodo/gowt/internal/fluent"
+	"github.com/haiodo/gowt/internal/win32"
 	"github.com/haiodo/gowt/swt"
 )
+
+func tabTextColors(f *swt.CTabFolder, fg, dim, base, strip RGB) (RGB, RGB) {
+	d := f.GetDisplay()
+	if !d.DarkContent() || d.GetHighContrast() || f.HasCustomForeground() || f.HasCustomBackground() {
+		return fg, dim
+	}
+	if !win32.PrefersLightText(base.R, base.G, base.B) {
+		return fg, dim
+	}
+	t := fluent.Current(d).Text
+	fg = RGB{t.R, t.G, t.B}
+	return fg, mixRGB(strip, fg, 0.75)
+}
 
 // tabSeparator is the WinUI divider: the text colour at 15% over the background.
 func tabSeparator(_ *swt.Display, bg, fg RGB, _ bool) RGB { return mixRGB(bg, fg, 0.15) }

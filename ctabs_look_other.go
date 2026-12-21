@@ -4,6 +4,8 @@ package gowt
 
 import "github.com/haiodo/gowt/swt"
 
+func tabTextColors(_ *swt.CTabFolder, fg, dim, _, _ RGB) (RGB, RGB) { return fg, dim }
+
 // tabSeparator is the text colour at 15% over the background, as libadwaita's border.
 func tabSeparator(_ *swt.Display, bg, fg RGB, _ bool) RGB { return mixRGB(bg, fg, 0.15) }
 

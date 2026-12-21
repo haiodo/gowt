@@ -116,6 +116,14 @@ func Bare(t *swt.Text) {
 	t.AddDisposeListener(disposer(func() { f.dispose(h) }))
 }
 
+func BareColors(t *swt.Text) {
+	d := t.GetDisplay()
+	if !d.DarkContent() || d.GetHighContrast() || t.HasCustomBackground() || t.HasCustomForeground() || surfaceOver(&t.Control) != nil {
+		return
+	}
+	inputColors(&t.Control)
+}
+
 func (f *textFrame) dispose(h uintptr) {
 	delete(frames, h)
 	if f.brush != 0 {

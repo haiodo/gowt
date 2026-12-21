@@ -46,6 +46,7 @@ type TabsView struct {
 func Tabs(opts ...Option) Option {
 	return leaf("Tabs", sBottom, opts, func(p *swt.Composite) Widget {
 		f := swt.NewTabFolder(p, resolve(swt.NONE, opts))
+		fluentTabs(f)
 		return &TabsView{base{&f.Control}, f}
 	})
 }

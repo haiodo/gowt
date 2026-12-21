@@ -413,15 +413,18 @@ func barPanel(w *gowt.Window, sidebar, content *gowt.Panel) *swt.Composite {
 // TitleToolbarHeight follows the fallback bar through a resize, a pane hide and show and a toolbar
 // rebuild: it stays the height the layout takes off the top of the window.
 func TestTitleToolbarHeightFallback(t *testing.T) {
+	nativeToolbar := false
 	sidebarWindow(t, nil, 220, func(app *gowt.App, w *gowt.Window, sidebar, content *gowt.Panel, native bool) {
+		nativeToolbar = native
 		if native {
-			t.Skip("native toolbar")
+			return
 		}
 		match := func(stage string) {
 			t.Helper()
 			bar := barPanel(w, sidebar, content)
 			if bar == nil {
-				t.Fatalf("%s: no bar", stage)
+				t.Errorf("%s: no bar", stage)
+				return
 			}
 			if got, want := int32(look.TitleToolbarHeight(w)), bar.GetBounds().Y+bar.GetBounds().Height; got != want {
 				t.Errorf("%s: TitleToolbarHeight %d, strip bottom %d", stage, got, want)
@@ -430,7 +433,8 @@ func TestTitleToolbarHeightFallback(t *testing.T) {
 		match("start")
 		h := look.TitleToolbarHeight(w)
 		if h <= 0 {
-			t.Fatalf("TitleToolbarHeight %d, want the strip height", h)
+			t.Errorf("TitleToolbarHeight %d, want the strip height", h)
+			return
 		}
 		w.SetSize(1000, 700)
 		app.Flush()
@@ -442,7 +446,8 @@ func TestTitleToolbarHeightFallback(t *testing.T) {
 		app.Flush()
 		match("shown sidebar")
 		if look.SetToolbar(w) == look.ToolbarNative {
-			t.Fatal("empty toolbar became native")
+			t.Error("empty toolbar became native")
+			return
 		}
 		app.Flush()
 		if got := look.TitleToolbarHeight(w); got >= h || got <= 0 {
@@ -452,6 +457,9 @@ func TestTitleToolbarHeightFallback(t *testing.T) {
 		app.Flush()
 		match("rebuilt toolbar")
 	})
+	if nativeToolbar {
+		t.Skip("native toolbar")
+	}
 }
 
 func TestSidebarHide(t *testing.T) {

@@ -65,6 +65,7 @@ func booker(app *gowt.App, w *gowt.Window) gowt.Option {
 		})
 	}
 	return gowt.VBox(
+		gowt.GrowX(),
 		gowt.Combo(flightKinds, gowt.ReadOnly(), gowt.Selected(oneWay), gowt.Size(180, 0), gowt.GrowX(),
 			gowt.Bind(mode)),
 		gowt.Text(gowt.Size(180, 0), gowt.GrowX(), gowt.Bind(first), gowt.Init(func(t *gowt.TextView) {

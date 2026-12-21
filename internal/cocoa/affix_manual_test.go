@@ -378,3 +378,25 @@ func TestFieldAffixShots(t *testing.T) {
 		}
 	})
 }
+
+func TestSecureFieldAffixPreservesCell(t *testing.T) {
+	onMain(func() {
+		pool := msg(msg(class("NSAutoreleasePool"), "alloc"), "init")
+		defer msg(pool, "drain")
+		for _, apply := range []func(*NSView){
+			func(v *NSView) { CentreFieldText(v) },
+			func(v *NSView) { SetFieldAffix(v, FieldAffix{Prefix: "$", Suffix: "kg", Inset: 4}) },
+			func(v *NSView) { SetFieldInset(v, 8) },
+		} {
+			f := msg(msg(class("NSSecureTextField"), "alloc"), "init")
+			view := NewNSViewOverload1(int64(f))
+			apply(view)
+			cell := msg(f, "cell")
+			if !isSecureAffixCell(cell) {
+				t.Error("secure field lost its NSSecureTextFieldCell")
+			}
+			ReleaseFieldAffix(view)
+			msg(f, "release")
+		}
+	})
+}

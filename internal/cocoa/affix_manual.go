@@ -39,23 +39,21 @@ type affixState struct {
 var affixes = map[uintptr]*affixState{}
 
 var (
-	affixCellClass, scrubClass uintptr
-	superDrawingRect           func(self, sel uintptr, r NSRect) NSRect
-	superCellSize              func(self, sel uintptr, r NSRect) NSSize
-	superDrawInterior          func(self, sel uintptr, r NSRect, view uintptr)
-	superSelect                func(self, sel uintptr, r NSRect, view, editor, delegate, start, length uintptr)
-	affixDrawInRect            func(self, sel uintptr, r NSRect)
-	affixDrawImage             func(self, sel uintptr, r, from NSRect, op uintptr, fraction float64, flipped bool, hints uintptr)
-	affixBounds                func(self, sel uintptr) NSRect
-	affixAddCursorRect         func(self, sel uintptr, r NSRect, cursor uintptr)
-	affixConvertPoint          func(self, sel uintptr, p NSPoint, view uintptr) NSPoint
-	affixConvertRect           func(self, sel uintptr, r NSRect, view uintptr) NSRect
-	affixDeltaX                func(self, sel uintptr) float64
-	affixWithAlpha             func(self, sel uintptr, a float64) uintptr
-	superAutoscroll            func(self, sel, event uintptr) uintptr
-	affixTransparency          func(cg, aux uintptr)
-	affixEndTransparency       func(cg uintptr)
-	affixSetAlpha              func(cg uintptr, a float64)
+	affixCellClass, secureAffixCellClass, scrubClass uintptr
+	superDrawingRect                                 func(self, sel uintptr, r NSRect) NSRect
+	secureDrawingRect                                func(self, sel uintptr, r NSRect) NSRect
+	affixDrawInRect                                  func(self, sel uintptr, r NSRect)
+	affixDrawImage                                   func(self, sel uintptr, r, from NSRect, op uintptr, fraction float64, flipped bool, hints uintptr)
+	affixBounds                                      func(self, sel uintptr) NSRect
+	affixAddCursorRect                               func(self, sel uintptr, r NSRect, cursor uintptr)
+	affixConvertPoint                                func(self, sel uintptr, p NSPoint, view uintptr) NSPoint
+	affixConvertRect                                 func(self, sel uintptr, r NSRect, view uintptr) NSRect
+	affixDeltaX                                      func(self, sel uintptr) float64
+	affixWithAlpha                                   func(self, sel uintptr, a float64) uintptr
+	superAutoscroll                                  func(self, sel, event uintptr) uintptr
+	affixTransparency                                func(cg, aux uintptr)
+	affixEndTransparency                             func(cg uintptr)
+	affixSetAlpha                                    func(cg uintptr, a float64)
 )
 
 // affixInit registers GowtAffixFieldCell and GowtScrubHandle. The cell is no subclass of SWT's: SWT
@@ -67,9 +65,8 @@ func affixInit() {
 	objcInit()
 	tfc := class("NSTextFieldCell")
 	purego.RegisterFunc(&superDrawingRect, uintptr(OSClass_getMethodImplementation(int64(tfc), int64(sel("drawingRectForBounds:")))))
-	purego.RegisterFunc(&superCellSize, uintptr(OSClass_getMethodImplementation(int64(tfc), int64(sel("cellSizeForBounds:")))))
-	purego.RegisterFunc(&superDrawInterior, uintptr(OSClass_getMethodImplementation(int64(tfc), int64(sel("drawInteriorWithFrame:inView:")))))
-	purego.RegisterFunc(&superSelect, uintptr(OSClass_getMethodImplementation(int64(tfc), int64(sel("selectWithFrame:inView:editor:delegate:start:length:")))))
+	secure := class("NSSecureTextFieldCell")
+	purego.RegisterFunc(&secureDrawingRect, uintptr(OSClass_getMethodImplementation(int64(secure), int64(sel("drawingRectForBounds:")))))
 	for _, f := range []any{&affixDrawInRect, &affixDrawImage, &affixBounds, &affixAddCursorRect, &affixConvertPoint, &affixConvertRect, &affixDeltaX, &affixWithAlpha} {
 		purego.RegisterFunc(f, objcMsgSend)
 	}
@@ -77,49 +74,8 @@ func affixInit() {
 	purego.RegisterLibFunc(&affixEndTransparency, purego.RTLD_DEFAULT, "CGContextEndTransparencyLayer")
 	purego.RegisterLibFunc(&affixSetAlpha, purego.RTLD_DEFAULT, "CGContextSetAlpha")
 
-	drawingRect := NewCallback(func(self, cmd uintptr, r NSRect) NSRect {
-		out := affixDrawingRect(self, r)
-		if st := affixOfCell(self); st != nil {
-			lead, trail := st.widths(self)
-			out.X += lead
-			out.Width = math.Max(out.Width-lead-trail, 0)
-		}
-		return out
-	})
-	cellSize := NewCallback(func(self, cmd uintptr, r NSRect) NSSize {
-		out := superCellSize(self, cmd, r)
-		if st := affixOfCell(self); st != nil {
-			lead, trail := st.widths(self)
-			out.Width += lead + trail
-		}
-		return out
-	})
-	drawInterior := NewCallback(func(self, cmd uintptr, r NSRect, view uintptr) {
-		superDrawInterior(self, cmd, r, view)
-		if st := affixOfCell(self); st != nil {
-			st.draw(self, r)
-		}
-	})
-	selectText := NewCallback(func(self, cmd uintptr, r NSRect, view, editor, delegate, start, length uintptr) {
-		superSelect(self, cmd, r, view, editor, delegate, start, length)
-		placeFieldEditor(view, editor)
-	})
-	editText := NewCallback(func(self, cmd uintptr, r NSRect, view, editor, delegate, event uintptr) {
-		// Native editing tracks the mouse before returning, so place the editor before that loop starts.
-		superSelect(self, sel("selectWithFrame:inView:editor:delegate:start:length:"), r, view, editor, delegate, 0, 0)
-		placeFieldEditor(view, editor)
-		if event != 0 {
-			msg(editor, "mouseDown:", event)
-		}
-	})
-	affixCellClass = allocClass(tfc, "GowtAffixFieldCell", 0)
-	addMethod(affixCellClass, sel("drawingRectForBounds:"), drawingRect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
-	addMethod(affixCellClass, sel("titleRectForBounds:"), drawingRect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
-	addMethod(affixCellClass, sel("cellSizeForBounds:"), cellSize, "{CGSize=dd}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
-	addMethod(affixCellClass, sel("drawInteriorWithFrame:inView:"), drawInterior, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@")
-	addMethod(affixCellClass, sel("selectWithFrame:inView:editor:delegate:start:length:"), selectText, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@@@QQ")
-	addMethod(affixCellClass, sel("editWithFrame:inView:editor:delegate:event:"), editText, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@@@@")
-	registerClass(affixCellClass)
+	affixCellClass = registerAffixCell(tfc, "GowtAffixFieldCell")
+	secureAffixCellClass = registerAffixCell(secure, "GowtSecureAffixFieldCell")
 
 	// The handle fills the field and takes only the points over the prefix (hitTest:), so a later font
 	// keeps them in step with the drawing.
@@ -207,17 +163,80 @@ func affixInit() {
 	}
 }
 
+func registerAffixCell(parent uintptr, name string) uintptr {
+	var superCellSize func(self, sel uintptr, r NSRect) NSSize
+	var superDrawInterior func(self, sel uintptr, r NSRect, view uintptr)
+	var superSelect func(self, sel uintptr, r NSRect, view, editor, delegate, start, length uintptr)
+	purego.RegisterFunc(&superCellSize, uintptr(OSClass_getMethodImplementation(int64(parent), int64(sel("cellSizeForBounds:")))))
+	purego.RegisterFunc(&superDrawInterior, uintptr(OSClass_getMethodImplementation(int64(parent), int64(sel("drawInteriorWithFrame:inView:")))))
+	purego.RegisterFunc(&superSelect, uintptr(OSClass_getMethodImplementation(int64(parent), int64(sel("selectWithFrame:inView:editor:delegate:start:length:")))))
+	drawingRect := NewCallback(func(self, cmd uintptr, r NSRect) NSRect {
+		out := affixDrawingRect(self, r)
+		if st := affixOfCell(self); st != nil {
+			lead, trail := st.widths(self)
+			out.X += lead
+			out.Width = math.Max(out.Width-lead-trail, 0)
+		}
+		return out
+	})
+	cellSize := NewCallback(func(self, cmd uintptr, r NSRect) NSSize {
+		out := superCellSize(self, cmd, r)
+		if st := affixOfCell(self); st != nil {
+			lead, trail := st.widths(self)
+			out.Width += lead + trail
+		}
+		return out
+	})
+	drawInterior := NewCallback(func(self, cmd uintptr, r NSRect, view uintptr) {
+		superDrawInterior(self, cmd, r, view)
+		if st := affixOfCell(self); st != nil {
+			st.draw(self, r)
+		}
+	})
+	selectText := NewCallback(func(self, cmd uintptr, r NSRect, view, editor, delegate, start, length uintptr) {
+		superSelect(self, cmd, r, view, editor, delegate, start, length)
+		placeFieldEditor(view, editor)
+	})
+	editText := NewCallback(func(self, cmd uintptr, r NSRect, view, editor, delegate, event uintptr) {
+		// Native editing tracks the mouse before returning, so place the editor before that loop starts.
+		superSelect(self, sel("selectWithFrame:inView:editor:delegate:start:length:"), r, view, editor, delegate, 0, 0)
+		placeFieldEditor(view, editor)
+		if event != 0 {
+			msg(editor, "mouseDown:", event)
+		}
+	})
+	cellClass := allocClass(parent, name, 0)
+	addMethod(cellClass, sel("drawingRectForBounds:"), drawingRect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
+	addMethod(cellClass, sel("titleRectForBounds:"), drawingRect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
+	addMethod(cellClass, sel("cellSizeForBounds:"), cellSize, "{CGSize=dd}@:{CGRect={CGPoint=dd}{CGSize=dd}}")
+	addMethod(cellClass, sel("drawInteriorWithFrame:inView:"), drawInterior, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@")
+	addMethod(cellClass, sel("selectWithFrame:inView:editor:delegate:start:length:"), selectText, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@@@QQ")
+	addMethod(cellClass, sel("editWithFrame:inView:editor:delegate:event:"), editText, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}@@@@")
+	registerClass(cellClass)
+	return cellClass
+}
+
 // affixStateOf is the state of the field v, with the cell class installed on first use.
 func affixStateOf(v uintptr) *affixState {
 	st := affixes[v]
 	if st == nil {
 		st = &affixState{}
 		affixes[v] = st
-		if cell := msg(v, "cell"); cell != 0 && uintptr(OSObject_getClass(int64(cell))) != affixCellClass {
-			OSObject_setClass(int64(cell), int64(affixCellClass))
+		if cell := msg(v, "cell"); cell != 0 {
+			cellClass := affixCellClass
+			if isSecureAffixCell(cell) {
+				cellClass = secureAffixCellClass
+			}
+			if uintptr(OSObject_getClass(int64(cell))) != cellClass {
+				OSObject_setClass(int64(cell), int64(cellClass))
+			}
 		}
 	}
 	return st
+}
+
+func isSecureAffixCell(cell uintptr) bool {
+	return msg(cell, "isKindOfClass:", class("NSSecureTextFieldCell")) != 0
 }
 
 func affixOfCell(cell uintptr) *affixState {
@@ -370,7 +389,7 @@ func (st *affixState) prefixWidth(cell uintptr) float64 {
 func (st *affixState) handleWidth(field uintptr) float64 {
 	cell := msg(field, "cell")
 	b := affixBounds(field, sel("bounds"))
-	r := superDrawingRect(cell, sel("drawingRectForBounds:"), b)
+	r := nativeDrawingRect(cell, b)
 	lead, _ := st.widths(cell)
 	return r.X + lead
 }
@@ -394,12 +413,17 @@ func affixString(cell uintptr, s string) *NSAttributedString {
 	return NewNSAttributedStringOverload1(int64(str))
 }
 
-// draw puts the affixes on the baseline of the value: same font, same top of the drawing rectangle.
-// pad is the line fragment padding before the first glyph of the value.
+func nativeDrawingRect(cell uintptr, r NSRect) NSRect {
+	if isSecureAffixCell(cell) {
+		return secureDrawingRect(cell, sel("drawingRectForBounds:"), r)
+	}
+	return superDrawingRect(cell, sel("drawingRectForBounds:"), r)
+}
+
 // affixDrawingRect is the cell's drawing rect, centred on the line of a borderless field.
 func affixDrawingRect(cell uintptr, r NSRect) NSRect {
 	// Native titleRectForBounds re-enters our drawingRectForBounds override on bezeled fields.
-	out := superDrawingRect(cell, sel("drawingRectForBounds:"), r)
+	out := nativeDrawingRect(cell, r)
 	// A borderless cell's title rect is the whole bounds, which puts the text and the editor at the top.
 	if h := lineHeightOf(cell); h > 0 && h < out.Height {
 		out.Y += (out.Height - h) / 2
@@ -420,6 +444,8 @@ func lineHeightOf(cell uintptr) float64 {
 	return msgToF64(font, sel("ascender")) - msgToF64(font, sel("descender")) + msgToF64(font, sel("leading"))
 }
 
+// draw puts the affixes on the baseline of the value: same font, same top of the drawing rectangle.
+// pad is the line fragment padding before the first glyph of the value.
 func (st *affixState) draw(cell uintptr, frame NSRect) {
 	r := affixDrawingRect(cell, frame)
 	r.X += st.Inset

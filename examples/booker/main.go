@@ -7,6 +7,7 @@ import (
 
 	"github.com/haiodo/gowt"
 	"github.com/haiodo/gowt/rx"
+	"github.com/haiodo/gowt/swt"
 )
 
 const (
@@ -24,7 +25,7 @@ func bookable(mode int, first, second time.Time) bool {
 	return mode != returnFlight || !first.After(second)
 }
 
-func booker() gowt.Option {
+func booker(app *gowt.App, w *gowt.Window) gowt.Option {
 	mode := rx.New(oneWay)
 	first := rx.New("27.03.2014")
 	second := rx.New("27.03.2014")
@@ -78,24 +79,31 @@ func booker() gowt.Option {
 				return
 			}
 			kind := flightKinds[mode.Get()]
-			if mode.Get() == oneWay {
-				message.Set("You have booked a " + kind + " on " + a.Format("02.01.2006") + ".")
-				return
+			text := "You have booked a " + kind + " on " + a.Format("02.01.2006")
+			if mode.Get() == returnFlight {
+				b, err := parseDate(second.Get())
+				if err != nil {
+					return
+				}
+				text += " and " + b.Format("02.01.2006")
 			}
-			b, err := parseDate(second.Get())
-			if err != nil {
-				return
+			message.Set(text + ".")
+			app.Flush()
+			shell := w.Unwrap()
+			size := shell.GetSize()
+			required := shell.ComputeSize(shell.GetClientArea().Width, swt.DEFAULT)
+			if required.Y > size.Y {
+				shell.SetSize(size.X, required.Y)
 			}
-			message.Set("You have booked a " + kind + " on " + a.Format("02.01.2006") +
-				" and " + b.Format("02.01.2006") + ".")
 		})),
-		gowt.Label("", gowt.BindText(message)),
+		gowt.Label("", gowt.Wrap(), gowt.Size(180, 0), gowt.GrowX(), gowt.BindText(message)),
 	)
 }
 
 func main() {
 	err := gowt.Run(func(app *gowt.App) {
-		w := app.Window("Flight booker", booker())
+		w := app.Window("Flight booker")
+		w.Add(booker(app, w))
 		w.Show()
 	})
 	if err != nil {

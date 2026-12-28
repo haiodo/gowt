@@ -15,14 +15,16 @@ const Capsule = -1
 // surface is the rounded input surface that look.SetGlass draws on Windows: no Mica, a WinUI TextBox
 // fill with a corner radius, an optional hairline and an accent ring while the focus is inside.
 type surface struct {
-	c      *swt.Composite
-	on     bool
-	radius float64 // points
-	border bool
-	ring   bool
-	hooked bool
-	labels map[uintptr]bool // adopted STATIC children
-	filled map[uintptr]bool // children the surface gave its fill, to give them the new one on a theme switch
+	c       *swt.Composite
+	header  *swt.Composite
+	sidebar bool
+	on      bool
+	radius  float64 // points
+	border  bool
+	ring    bool
+	hooked  bool
+	labels  map[uintptr]bool // adopted STATIC children
+	filled  map[uintptr]bool // children the surface gave its fill, to give them the new one on a theme switch
 }
 
 var surfaces = map[*swt.Composite]*surface{}
@@ -46,6 +48,7 @@ func Glass(c *swt.Composite, on bool) {
 		s.adoptChildren()
 	}
 	c.Redraw()
+	s.redrawHeader()
 }
 
 func GlassRadius(c *swt.Composite, r float64) {
@@ -55,6 +58,7 @@ func GlassRadius(c *swt.Composite, r float64) {
 		s.adoptChildren()
 	}
 	c.Redraw()
+	s.redrawHeader()
 }
 
 // GlassBorder sets the hairline of the surface of c, a container or a push button.
@@ -68,6 +72,26 @@ func GlassBorder(c *swt.Control, on bool) {
 	s.border = on
 	s.hook()
 	cc.Redraw()
+	s.redrawHeader()
+}
+
+// PaneHeader paints the part of pane's surface covered by its sibling header.
+func PaneHeader(header, pane *swt.Composite) {
+	s := surfaceOf(pane)
+	s.header = header
+	attach(uintptr(header.Handle), func(hwnd, msg, wp, _ uintptr, _ func() uintptr) (uintptr, bool) {
+		return s.background(header, hwnd, msg, wp)
+	})
+	header.AddDisposeListener(disposer(func() {
+		if s.header == header {
+			s.header = nil
+		}
+	}))
+}
+
+// SidebarSurface gives the sidebar's card the same window background as its list controls.
+func SidebarSurface(c *swt.Composite) {
+	surfaceOf(c).sidebar = true
 }
 
 func GlassFocusRing(ctl *swt.Control, on bool) {
@@ -180,8 +204,15 @@ func (s *surface) adoptLabel(l *swt.Control) {
 // redraw repaints the surface and its children, which paint a slice of it.
 func (s *surface) redraw() {
 	s.c.Redraw()
+	s.redrawHeader()
 	for _, ch := range s.c.GetChildren() {
 		ch.Redraw()
+	}
+}
+
+func (s *surface) redrawHeader() {
+	if s.header != nil && !s.header.IsDisposed() {
+		s.header.Redraw()
 	}
 }
 
@@ -209,20 +240,27 @@ func (s *surface) paintSlice(p *painter, hwnd uintptr, w, h int32) {
 }
 
 func (s *surface) proc(hwnd, msg, wp, lp uintptr, def func() uintptr) (uintptr, bool) {
-	if msg == wmPaint && s.on && !s.c.IsListening(swt.Paint) {
-		// SWT's default paint overwrites the erased surface between the children with the parent colour.
-		var ps [72]byte // PAINTSTRUCT
-		call(pBeginPaint, hwnd, uintptr(unsafe.Pointer(&ps[0])))
-		call(pEndPaint, hwnd, uintptr(unsafe.Pointer(&ps[0])))
-		return 0, true
-	}
 	if msg == wmCtlColorStatic && s.on && s.labels[lp] {
 		// SWT sets the text colour; the background stays as the child erased it.
 		def()
 		call(pSetBkMode, wp, 1)               // TRANSPARENT
 		return call(pGetStockObject, 5), true // NULL_BRUSH
 	}
-	if msg != wmEraseBkgnd || !s.on || wp == 0 {
+	return s.background(s.c, hwnd, msg, wp)
+}
+
+func (s *surface) background(c *swt.Composite, hwnd, msg, wp uintptr) (uintptr, bool) {
+	if !s.on || s.c.IsDisposed() {
+		return 0, false
+	}
+	if msg == wmPaint && !c.IsListening(swt.Paint) {
+		// SWT's default paint overwrites the erased surface between the children with the parent colour.
+		var ps [72]byte // PAINTSTRUCT
+		call(pBeginPaint, hwnd, uintptr(unsafe.Pointer(&ps[0])))
+		call(pEndPaint, hwnd, uintptr(unsafe.Pointer(&ps[0])))
+		return 0, true
+	}
+	if msg != wmEraseBkgnd || wp == 0 {
 		return 0, false
 	}
 	var cr rect
@@ -231,7 +269,11 @@ func (s *surface) proc(hwnd, msg, wp, lp uintptr, def func() uintptr) (uintptr, 
 	if w <= 0 || h <= 0 {
 		return 1, true
 	}
-	s.draw(wp, w, h, 0, 0, w, h)
+	if c == s.c {
+		s.draw(wp, w, h, 0, 0, w, h)
+	} else {
+		drawBuffered(s.c.GetDisplay(), wp, w, h, 0, func(p *painter) { s.paintSlice(p, hwnd, w, h) })
+	}
 	return 1, true
 }
 
@@ -263,6 +305,9 @@ func (s *surface) fill(pal Palette) RGB {
 			rgb := col.GetRGB()
 			return RGB{uint8(rgb.Red), uint8(rgb.Green), uint8(rgb.Blue)}
 		}
+		return parentBackground(&s.c.Control)
+	}
+	if s.sidebar {
 		return parentBackground(&s.c.Control)
 	}
 	return pal.Fill

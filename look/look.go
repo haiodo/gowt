@@ -269,9 +269,10 @@ const (
 
 // SetToolbarTrailingInset adds points to the trailing inset of the content and inspector toolbar
 // groups: on macOS the trailing content items and trailing inspector items move that many points
-// further left, while on Windows and Linux the content bar row and the inspector strip get
-// Scaled(8+points) right padding. The sidebar row and SidebarTrailing items keep their inset. With
-// the inspector hidden its items end the content bar and keep the same inset. The default 0 keeps
+// further left. On Windows and Linux the generated content bar row and inspector strip get
+// Scaled(8+points) right padding. Rows passed to SetToolbarHeaders use the application's padding.
+// The sidebar row and SidebarTrailing items keep their inset. With the inspector hidden its items
+// end the content bar and keep its inset. The default 0 keeps
 // the platform's own inset, and negative values are treated as 0. Call it before or after
 // SetToolbar; the value is kept across SetToolbar, resize, pane visibility changes and theme
 // switches. UI thread only.
@@ -307,13 +308,25 @@ const toolbarTrailingInsetKey = "look.toolbarTrailingInset"
 // for the bar.
 func SetToolbar(w *gowt.Window, items ...ToolbarItem) ToolbarKind {
 	native := setToolbar(w.Unwrap(), items)
+	if h := headersOf(w.Unwrap()); h != nil {
+		if h.native && !native {
+			restoreNativeToolbarHeader(h)
+		}
+		h.native = native
+		if native {
+			installNativeToolbarTint(h)
+		}
+		h.scheduleNativeLayout()
+	}
 	if b := bars[w.Unwrap()]; native && b != nil {
 		b.items = nil
+		b.searches = nil
 		b.build()
 	}
 	if !native {
 		b := barOf(w)
 		b.items = items
+		b.searches = nil
 		b.build()
 	}
 	refreshInset(w)
@@ -558,7 +571,8 @@ func SetInspector(w *gowt.Window, content, inspector Container, width int) {
 	}
 	l.insp = l.newPane(ib, width, inspectorPane)
 	setInspectorChrome(w.Unwrap(), ib, &l.insp.sash.Control)
-	setPaneCard(ib, true)
+	h := headersOf(w.Unwrap())
+	setPaneCard(ib, h == nil || h.inspector == nil)
 	fullHeightInspector(w.Unwrap(), ib, l.inspectorFullHeight)
 	barOf(w).build()
 }
@@ -571,7 +585,8 @@ func SetInspector(w *gowt.Window, content, inspector Container, width int) {
 // window's left edge, as AppKit extends a split item beneath the sidebar; the panel's children stay
 // right of the sidebar. The panel gets the SetMaterial material, so a SetMaterial on it is turned
 // off. Older macOS shows the flush material; Windows and Linux the SetMaterial background, flush with
-// the content, with the hairline in the sash gap above it.
+// the content, with the hairline in the sash gap above it. In a layout with pane cards, their borders
+// take the place of the sash hairline.
 //
 // The user resizes the panel by dragging its top edge, which stops at 60 points and leaves the
 // content at least 100. Read and change that with BottomPanelVisible, SetBottomPanelVisible,
@@ -797,11 +812,20 @@ func minBottomHeight() int32  { return int32(gowt.Scaled(60)) }
 func minContentHeight() int32 { return int32(gowt.Scaled(100)) }
 
 func layoutOf(w *gowt.Window) *paneLayout {
-	if lo := w.Unwrap().GetLayout(); lo != nil {
+	return shellLayout(w.Unwrap())
+}
+
+func shellLayout(s *swt.Shell) *paneLayout {
+	if lo := s.GetLayout(); lo != nil {
 		l, _ := lo.Impl().(*paneLayout)
 		return l
 	}
 	return nil
+}
+
+func hasPaneCards(s *swt.Shell) bool {
+	l := shellLayout(s)
+	return paneHeaderRows() && l != nil && (l.side != nil || l.insp != nil)
 }
 
 func sidebarOf(w *gowt.Window) *pane {
@@ -1124,8 +1148,13 @@ func (p *pane) apply() {
 		focusIn = focusIn || c == &p.c.Control
 	}
 	p.c.SetVisible(!p.hidden)
-	if b := bars[s]; b != nil && p.kind == sidebarPane {
-		b.sidebarShown(!p.hidden)
+	if b := bars[s]; b != nil {
+		if p.kind == sidebarPane {
+			b.sidebarShown(!p.hidden)
+		}
+		if b.headers != nil && b.headers.inspector != nil && p.kind == inspectorPane && b.inspectorVisible != p.visible() {
+			b.build()
+		}
 	}
 	s.Layout()
 	if focusIn {
@@ -1201,10 +1230,7 @@ func (p *pane) HandleEvent(e *swt.Event) {
 			want = inspectorWidthAt(e.X, r.X+r.Width, p.inset(), div)
 			most = p.l.paneLimit(p, r.Width)
 		default:
-			x := e.X - r.X
-			if p.l.fullContent() && (p.l == nil || !p.l.overlay) {
-				x -= sidebarSashContentOffset
-			}
+			x := e.X - r.X - p.sidebarSashOffset(div)
 			want = sidebarWidthAt(x, p.inset(), div)
 			most = p.l.paneLimit(p, r.Width)
 		}
@@ -1429,6 +1455,9 @@ func (l *paneLayout) LayoutFn_(c *swt.Composite, _ bool) {
 		syncBottom(p.c, pb, sb, l.overlay && !l.bottomFlush)
 	}
 	l.content.SetBounds(ct[0], ct[1], ct[2], ct[3])
+	if headers := headersOf(s); headers != nil {
+		headers.scheduleNativeLayout()
+	}
 	under := [4]int32{}
 	if l.side.floats() && !l.overlay {
 		under = [4]int32{r.X, ct[1], ct[0] - r.X, ct[3]}
@@ -1510,6 +1539,13 @@ const sashGrip = 6
 // sidebarSashContentOffset puts the full-height sash on the border of a card inset from the content edge.
 const sidebarSashContentOffset = 8
 
+func (p *pane) sidebarSashOffset(div int32) int32 {
+	if div == 0 && p.l.fullContent() && (p.l == nil || !p.l.overlay) {
+		return sidebarSashContentOffset
+	}
+	return 0
+}
+
 // sidebarFrames splits the client area (x, y, w, h): the sidebar background inset by in on three
 // sides, the sidebar composite on it below the top strip of top points, the content right of the
 // sidebar and a gap of div points below the same strip, and the sash in that gap or over the edge.
@@ -1548,9 +1584,7 @@ func (p *pane) sidebarFrames(x, y, w, h, top int32) (bg, sb, ct, sh [4]int32) {
 		_, sb, _, _ = sidebarFrames(x, y, w, h, p.shown(), p.inset(), cardTop(), sidebarDivider())
 		sh[1], sh[3] = sb[1], sb[3]
 	}
-	if p.l.fullContent() && (p.l == nil || !p.l.overlay) {
-		sh[0] += sidebarSashContentOffset
-	}
+	sh[0] += p.sidebarSashOffset(sidebarDivider())
 	return
 }
 

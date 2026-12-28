@@ -36,6 +36,251 @@ func fallbackControl(w *gowt.Window, id string) *swt.Control {
 	return nil
 }
 
+func TestToolbarContentTint(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("native toolbar")
+	}
+	items := []look.ToolbarItem{
+		{Title: "Sidebar", ID: "side", Symbol: "sidebar.left", Sidebar: true},
+		{Title: "Content", ID: "content", Symbol: "plus"},
+	}
+	sidebarWindow(t, items, 220, func(_ *gowt.App, w *gowt.Window, _, content *gowt.Panel, _ bool) {
+		check := func(wantTint bool) {
+			central, side := fallbackControl(w, "content"), fallbackControl(w, "side")
+			if central == nil || side == nil {
+				t.Error("toolbar controls are missing")
+				return
+			}
+			if side.GetParent().GetBackgroundImage() != nil {
+				t.Error("sidebar inherited the content tint")
+			}
+			row := central.GetParent()
+			image := row.GetBackgroundImage()
+			if (image != nil) != wantTint {
+				t.Errorf("content tint present: %t, want %t", image != nil, wantTint)
+				return
+			}
+			if image == nil {
+				return
+			}
+			data := image.GetImageData()
+			top := data.Palette.GetRGB(data.GetPixel(0, 0))
+			bottom := data.Palette.GetRGB(data.GetPixel(0, data.Height-1))
+			if *top == *bottom || *bottom != *row.GetBackground().GetRGB() {
+				t.Errorf("tint should fade into the row background, got top %v and bottom %v", top, bottom)
+			}
+		}
+		check(false)
+		look.SetGlassTint(content, gowt.RGB{R: 116, G: 133, B: 153}.Alpha(51))
+		check(true)
+		look.SetToolbar(w, items...)
+		check(true)
+		look.SetGlassTint(content, gowt.RGBA{})
+		check(false)
+	})
+}
+
+func TestToolbarHeaderReplacement(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("checks widget ownership")
+	}
+	items := []look.ToolbarItem{
+		{Title: "Sidebar", ID: "side", Symbol: "sidebar.left", Sidebar: true},
+		{Title: "Content", ID: "action", Symbol: "plus"},
+	}
+	sidebarWindow(t, items, 220, func(_ *gowt.App, w *gowt.Window, _, content *gowt.Panel, _ bool) {
+		var first, second *gowt.Panel
+		var card *gowt.SectionView
+		var title *gowt.LabelView
+		content.Add(
+			gowt.HBox(gowt.GrowX(), gowt.Ref(&first), gowt.Label("Document", gowt.Ref(&title))),
+			gowt.Section(gowt.GrowX(), gowt.Ref(&card),
+				gowt.HBox(gowt.GrowX(), gowt.Ref(&second), gowt.Label("Second"))))
+		look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: first})
+		checkParent := func(id string, want *gowt.Panel) {
+			got := fallbackControl(w, id)
+			if got == nil || got.GetParent() != want.Unwrap() {
+				t.Errorf("%s is not in the expected header", id)
+			}
+		}
+		checkParent("action", first)
+		look.SetSidebarVisible(w, false)
+		checkParent("side", first)
+		look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: second, ContentCard: card})
+		checkParent("action", second)
+		checkParent("side", second)
+		if first.Unwrap().IsDisposed() || title.Unwrap().IsDisposed() || len(first.Unwrap().GetChildren()) != 1 {
+			t.Error("replacing the toolbar header changed the old header's title")
+		}
+		look.SetGlassTint(second, gowt.RGB{R: 116, G: 133, B: 153}.Alpha(51))
+		if second.Unwrap().GetBackgroundImage() == nil || card.Unwrap().GetBackgroundImage() == nil {
+			t.Error("toolbar tint was not applied to both the header and its card")
+		}
+		look.SetToolbar(w)
+		if second.Unwrap().GetBackgroundImage() != nil || card.Unwrap().GetBackgroundImage() != nil {
+			t.Error("removing the toolbar left the tint on the header or its card")
+		}
+		if second.Unwrap().IsDisposed() || len(second.Unwrap().GetChildren()) != 1 {
+			t.Error("removing the toolbar changed the new header's title")
+		}
+	})
+}
+
+func TestToolbarHeaderDisposal(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	if runtime.GOOS == "darwin" {
+		t.Skip("widget toolbar")
+	}
+	var err error
+	onMain(func() {
+		err = gowt.Run(func(app *gowt.App) {
+			w := app.Window("Toolbar")
+			var content, inspector, contentHeader, inspectorHeader *gowt.Panel
+			var card *gowt.SectionView
+			w.Add(
+				gowt.VBox(gowt.Ref(&content), gowt.Section(gowt.Grow(), gowt.Ref(&card),
+					gowt.HBox(gowt.GrowX(), gowt.Ref(&contentHeader), gowt.Label("Document")))),
+				gowt.VBox(gowt.Ref(&inspector), gowt.HBox(gowt.GrowX(), gowt.Ref(&inspectorHeader))))
+			look.SetInspector(w, content, inspector, 300)
+			look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: contentHeader, ContentCard: card, Inspector: inspectorHeader})
+			look.SetGlassTint(contentHeader, gowt.RGBA{R: 116, G: 133, B: 153, A: 51})
+			look.SetToolbar(w, look.ToolbarItem{Title: "Action", ID: "action", Symbol: "plus"},
+				look.ToolbarItem{Title: "Inspector", ID: "inspector", Symbol: "sidebar.right", Inspector: true})
+			w.SetSize(900, 600)
+			w.Show()
+			app.After(300*time.Millisecond, func() {
+				if card.Unwrap().GetBackgroundImage() == nil {
+					t.Error("content card lacks its header tint")
+				}
+				app.SetAppearance(gowt.AppearanceDark)
+				contentHeader.Dispose()
+				inspectorHeader.Dispose()
+				w.SetSize(850, 600)
+				app.Async(func() {
+					defer w.Close()
+					if card.Unwrap().GetBackgroundImage() != nil {
+						t.Error("disposing the header kept its tint on the card")
+					}
+					for _, id := range []string{"action", "inspector"} {
+						c := fallbackControl(w, id)
+						if c == nil || c.GetParent().GetParent() != &w.Unwrap().Composite {
+							t.Errorf("%s did not return to the window toolbar", id)
+						}
+					}
+				})
+			})
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestToolbarSearchSurvivesPaneVisibility(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("widget toolbar")
+	}
+	calls := 0
+	search := func(string) { calls++ }
+	items := []look.ToolbarItem{
+		{Title: "Sidebar", ID: "sidebar", Symbol: "sidebar.left", Sidebar: true},
+		{Title: "Search", ID: "document-search", OnSearch: search},
+		{Title: "Search", ID: "inspector-search", Inspector: true, OnSearch: search},
+	}
+	sidebarWindow(t, items, 220, func(_ *gowt.App, w *gowt.Window, _, content *gowt.Panel, _ bool) {
+		var contentHeader, inspector, inspectorHeader *gowt.Panel
+		content.Add(gowt.HBox(gowt.GrowX(), gowt.Ref(&contentHeader)))
+		w.Add(gowt.VBox(gowt.Ref(&inspector), gowt.HBox(gowt.GrowX(), gowt.Ref(&inspectorHeader))))
+		look.SetInspector(w, content, inspector, 300)
+		look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: contentHeader, Inspector: inspectorHeader})
+		w.SetSize(1200, 600)
+		find := func(id string) *swt.Text {
+			t.Helper()
+			if c := fallbackControl(w, id); c != nil {
+				return c.Impl().(*swt.Text)
+			}
+			t.Fatalf("missing %s", id)
+			return nil
+		}
+		for _, id := range []string{"document-search", "inspector-search"} {
+			field := find(id)
+			field.SetText(id)
+		}
+		find("document-search").SetSelection(2)
+		find("inspector-search").SetSelectionStartEnd(1, 3)
+		before := calls
+		for _, setVisible := range []func(*gowt.Window, bool){look.SetSidebarVisible, look.SetInspectorVisible} {
+			for _, show := range []bool{false, true} {
+				setVisible(w, show)
+				for _, id := range []string{"document-search", "inspector-search"} {
+					field := find(id)
+					want := swt.Point{X: 1, Y: 3}
+					if id == "document-search" {
+						want = swt.Point{X: 2, Y: 2}
+					}
+					if got, sel := field.GetText(), field.GetSelection(); got != id || sel.X != want.X || sel.Y != want.Y {
+						t.Errorf("%s has text %q and selection %v", id, got, sel)
+					}
+				}
+			}
+		}
+		if calls != before {
+			t.Errorf("moving toolbar fields invoked OnSearch %d times", calls-before)
+		}
+		look.SetToolbar(w, items...)
+		if field := find("document-search"); field.GetText() != "" {
+			t.Error("new toolbar kept the previous search text")
+		}
+	})
+}
+
+func TestToolbarHeaderOverflowReservesApplicationChildren(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("checks widget overflow")
+	}
+	items := []look.ToolbarItem{
+		{Title: "First", ID: "first-action", Symbol: "plus", Small: true},
+		{Title: "Second", ID: "second-action", Symbol: "minus", Small: true},
+		{Title: "Third", ID: "third-action", Symbol: "checkmark", Small: true},
+	}
+	sidebarWindow(t, items, 220, func(_ *gowt.App, w *gowt.Window, _, content *gowt.Panel, _ bool) {
+		for _, tc := range []struct {
+			name                   string
+			width, indent, minimum int
+		}{
+			{name: "width hint", width: 100},
+			{name: "horizontal indent", width: 60, indent: 40},
+			{name: "growing minimum", minimum: 100},
+		} {
+			var header *gowt.Panel
+			var title *gowt.LabelView
+			opts := []gowt.Option{gowt.Ref(&title), gowt.Size(tc.width, 0), gowt.Indent(tc.indent, 0)}
+			if tc.minimum > 0 {
+				opts = append(opts, gowt.GrowX())
+			}
+			content.Add(gowt.HBox(gowt.Ref(&header), gowt.Size(175, 34), gowt.Gap(0), gowt.Padding(0),
+				gowt.Label("Title", opts...)))
+			title.Unwrap().GetLayoutData().(*swt.GridData).MinimumWidth = int32(tc.minimum)
+			look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: header})
+
+			if fallbackControl(w, "first-action") == nil || fallbackControl(w, "third-action") != nil {
+				t.Errorf("%s: expected one visible action and the trailing actions in overflow", tc.name)
+			}
+			hasOverflow := false
+			for _, child := range header.Unwrap().GetChildren() {
+				if button, ok := child.Impl().(*swt.ToolBar); ok && button.GetVisible() {
+					hasOverflow = true
+				}
+			}
+			if !hasOverflow {
+				t.Errorf("%s: overflow button is missing", tc.name)
+			}
+		}
+	})
+}
+
 // TestToolbarTrailingInsetFallback checks the fallback bar rows: the content row and inspector strip
 // keep Scaled(8+inset) right padding through a resize, an inset change and inspector and sidebar
 // changes, while the sidebar row keeps Scaled(8).

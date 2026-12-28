@@ -149,7 +149,11 @@ func setPaneCard(c *swt.Composite, on bool) {
 	}
 }
 
-func stylePaneHeader(*swt.Composite, bool) {}
+func stylePaneHeader(c, sidebar *swt.Composite) {
+	if sidebar != nil {
+		fluent.PaneHeader(c, sidebar)
+	}
+}
 
 // sidebarPadding is the side margin of the sidebar children, in points: the pill of a row starts 8 from
 // the pane edge, as the item margin of a WinUI NavigationView does.
@@ -158,6 +162,13 @@ func sidebarPadding() int32 { return 8 }
 // setSidebarChrome gives the Tables, Trees and Lists of the sidebar the pill and the insets of a sidebar
 // row. A list added to the sidebar after SetSidebar keeps the look of a content list.
 func setSidebarChrome(_ *swt.Shell, sb *swt.Composite, _ *swt.Control) {
+	fluent.SidebarSurface(sb)
+	if layout := sb.GetLayout(); layout != nil {
+		if g, ok := layout.Impl().(interface{ Grid() *swt.GridLayout }); ok {
+			// The List or Tree ends above the card's rounded bottom edge.
+			g.Grid().MarginBottom += sidebarPadding()
+		}
+	}
 	row := 0
 	if !gowt.ChosenDensity().Legacy() {
 		row = gowt.Spacing.SidebarRow

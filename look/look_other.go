@@ -51,7 +51,7 @@ func panesOverlayAvailable() bool { return false }
 
 func setPaneCard(*swt.Composite, bool) {}
 
-func stylePaneHeader(*swt.Composite, bool) {}
+func stylePaneHeader(*swt.Composite, *swt.Composite) {}
 
 func raisePaneHeader(*swt.Composite) {}
 

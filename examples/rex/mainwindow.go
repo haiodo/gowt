@@ -22,24 +22,24 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 	more.Item("Commands", func() {})
 	more.Item("New Session", func() {})
 	tab := newSessionTab(app)
-	chrome := &rexChrome{w: w, more: more, tab: tab, variant: -1, initialWidth: sidebarInitialWidth(sidebarItemWidth(w))}
+	chrome := &rexChrome{w: w, more: more, variant: -1, initialWidth: sidebarInitialWidth(sidebarItemWidth(w))}
 	var split *gowt.SplitView
 	look.SetSidebarMinWidth(w, gowt.Scaled(200))
 	// The toolbar must exist before TitleToolbarHeight measures the strip it takes.
 	chrome.update()
 	topInset := look.TitleToolbarHeight(w)
 	var sidebar, content *gowt.Panel
-	w.Add(rexSidebar(app, topInset, &sidebar, openSettings), rexContent(app, w, &content, openSettings, tab, &split))
+	var header *gowt.Panel
+	w.Add(rexSidebar(app, topInset, &sidebar, openSettings), rexContent(app, w, &content, openSettings, tab, &split, &header))
 	look.SetSidebar(w, sidebar, content, chrome.initialWidth)
 	look.SetContentFullHeight(w, true)
+	look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: header})
+	chrome.variant = -1
 	chrome.update()
-	tab.expanded = look.SidebarWidth(w)
 	look.OnSidebarResize(w, func(visible bool, width int) {
-		tab.follow(visible, width)
 		chrome.update()
 	})
 	look.OnSidebarChange(w, func(visible bool, width int) {
-		tab.settle(visible, width)
 		chrome.animating = false
 		chrome.update()
 	})
@@ -70,7 +70,7 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 			e := swt.NewEvent()
 			e.X, e.Y, e.Button = int32(a.Int("x")), sash.GetBounds().Y, 1
 			sash.NotifyListeners(int32(a.Int("event")), e)
-			return map[string]any{"x": sash.GetBounds().X, "inset": tab.inset}, nil
+			return map[string]any{"x": sash.GetBounds().X, "inset": tab.canvas.Unwrap().GetBounds().X}, nil
 		}
 		return nil, fmt.Errorf("no sidebar sash")
 	})
@@ -111,7 +111,6 @@ func rexWindow(app *gowt.App, openSettings func()) *gowt.Window {
 type rexChrome struct {
 	w            *gowt.Window
 	more         *gowt.Menu
-	tab          *sessionTab
 	variant      int
 	minWidth     int
 	initialWidth int
@@ -248,7 +247,7 @@ func rexSidebar(app *gowt.App, topInset int, ref **gowt.Panel, openSettings func
 					gowt.ID("open-settings-sidebar")))))
 }
 
-func rexContent(app *gowt.App, w *gowt.Window, ref **gowt.Panel, openSettings func(), tab *sessionTab, split **gowt.SplitView) gowt.Option {
+func rexContent(app *gowt.App, w *gowt.Window, ref **gowt.Panel, openSettings func(), tab *sessionTab, split **gowt.SplitView, header **gowt.Panel) gowt.Option {
 	return gowt.VBox(gowt.Ref(ref), gowt.ID("rex-content"), gowt.Background(bgApp), gowt.Foreground(fg),
 		gowt.Gap(0), gowt.Padding(0),
 		gowt.VBox(gowt.Size(0, gowt.Scaled(4))),
@@ -256,32 +255,30 @@ func rexContent(app *gowt.App, w *gowt.Window, ref **gowt.Panel, openSettings fu
 			gowt.VBox(gowt.Size(8, 0)),
 			gowt.Split(gowt.Grow(), gowt.Ref(split), gowt.ID("rex-split"), gowt.Background(bgApp),
 				gowt.Init(func(s *gowt.SplitView) { s.SetWeights(50, 50) }),
-				paneCard(bgCard, codexPane(app, tab)),
-				paneCard(bgShell, shellPane(app, openSettings))),
+				paneCard("codex-card", bgCard, codexPane(app, tab, header)),
+				paneCard("shell-card", bgShell, shellPane(app, openSettings))),
 			gowt.VBox(gowt.Size(8, 0))),
 		gowt.VBox(gowt.Size(0, 8)))
 }
 
-func paneCard(bg gowt.Adaptive, child gowt.Option) gowt.Option {
+func paneCard(id string, bg gowt.Adaptive, child gowt.Option) gowt.Option {
 	return gowt.HBox(gowt.Grow(), gowt.Padding(0), gowt.Gap(0),
 		gowt.VBox(gowt.Size(3, 0)),
-		gowt.Section(gowt.Grow(), gowt.Background(bg), gowt.CardBorder(cardBorder), gowt.ID("pane-card"),
+		gowt.Section(gowt.Grow(), gowt.Background(bg), gowt.CardBorder(cardBorder), gowt.ID(id),
 			gowt.VBox(gowt.Grow(), gowt.Background(bg), gowt.Padding(0), gowt.Gap(0), child)))
 }
 
-func codexPane(app *gowt.App, tab *sessionTab) gowt.Option {
+func codexPane(app *gowt.App, tab *sessionTab, header **gowt.Panel) gowt.Option {
 	return gowt.VBox(gowt.Grow(), gowt.Background(bgCard), gowt.Gap(0), gowt.Padding(0),
-		tab.Option(),
+		gowt.HBox(gowt.ID("codex-header"), gowt.Ref(header), gowt.GrowX(), gowt.Size(0, 34), gowt.Padding(0), tab.Option()),
 		rexTranscript(),
 		rexComposer(app),
 		rexStatus())
 }
 
 type sessionTab struct {
-	icon     *gowt.Image
-	canvas   *gowt.CanvasView
-	inset    int
-	expanded int
+	icon   *gowt.Image
+	canvas *gowt.CanvasView
 }
 
 func newSessionTab(app *gowt.App) *sessionTab {
@@ -299,44 +296,11 @@ func (t *sessionTab) Option() gowt.Option {
 	return gowt.Canvas(t.draw, gowt.GrowX(), gowt.Size(0, 34), gowt.Ref(&t.canvas), gowt.ID("codex-tab"))
 }
 
-// follow keeps the title at the card edge while the sidebar is visible and past the toolbar when hidden.
-func (t *sessionTab) follow(visible bool, width int) {
-	if visible {
-		t.expanded = width
-		t.setInset(0)
-		return
-	}
-	t.setInset(t.expanded)
-}
-
-// settle returns the title to the card edge when the width is final.
-func (t *sessionTab) settle(visible bool, width int) {
-	if visible {
-		t.expanded = width
-		t.setInset(0)
-		return
-	}
-	if width > t.expanded {
-		t.expanded = width
-	}
-	t.setInset(t.expanded)
-}
-
-func (t *sessionTab) setInset(inset int) {
-	if inset == t.inset {
-		return
-	}
-	t.inset = inset
-	if t.canvas != nil {
-		t.canvas.Redraw()
-	}
-}
-
 func (t *sessionTab) draw(g *gowt.GC) {
 	w, h := g.Size()
 	g.SetFill(colour(bgCard))
 	g.FillRect(0, 0, w, h)
-	x := 6 + t.inset
+	x := 6
 	g.Image(t.icon, x, (h-15)/2)
 	x += 21
 	g.SetFont(gowt.Type.Body)

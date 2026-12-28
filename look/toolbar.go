@@ -2,6 +2,7 @@ package look
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/haiodo/gowt"
 	"github.com/haiodo/gowt/internal/jrt"
@@ -25,6 +26,8 @@ var barSymbols = map[string]string{
 	"terminal":                           `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>`,
 	"shippingbox":                        `<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>`,
 	"folder":                             `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
+	"eye":                                `<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>`,
+	"command":                            `<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>`,
 	"doc":                                `<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/>`,
 	"house":                              `<path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/>`,
 	"sidebar.left":                       `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>`,
@@ -59,12 +62,14 @@ const barSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill
 // toolbarBar is the toolbar of a window that has no native one: a strip of gowt widgets at the top of
 // the SetSidebar or SetInspector content column, in the content's colour.
 type toolbarBar struct {
-	w       *gowt.Window
-	items   []ToolbarItem
-	content *swt.Control // the SetSidebar or SetInspector content; nil leaves the bar unbuilt
-	sidebar Container    // the SetSidebar sidebar, which gets the Sidebar items in a row of its own
-	panel   *gowt.Panel
-	side    *gowt.Panel // the row of Sidebar items at the top of the sidebar
+	w                                *gowt.Window
+	items                            []ToolbarItem
+	content                          *swt.Control // the SetSidebar or SetInspector content; nil leaves the bar unbuilt
+	sidebar                          Container    // the SetSidebar sidebar, which gets the Sidebar items in a row of its own
+	headers                          *toolbarHeaders
+	sidebarVisible, inspectorVisible bool
+	panel                            *gowt.Panel
+	side                             *gowt.Panel // the row of Sidebar items at the top of the sidebar
 	// lead holds copies of the Sidebar items at the start of the bar, shown while the sidebar is hidden
 	lead  []gowt.Widget
 	title *gowt.LabelView
@@ -83,8 +88,17 @@ type toolbarBar struct {
 	line       *swt.Color
 	stripLine  *swt.Color
 	search     *gowt.TextView // the search field of an OnSearch item
+	searches   map[*ToolbarItem]barSearch
+	tint       barTint
+	tintImage  *swt.Image
 	// trailingInset is the extra right padding of the content bar and the inspector strip, in points.
 	trailingInset int
+}
+
+type barSearch struct {
+	field     *gowt.TextView
+	text      string
+	selection *swt.Point
 }
 
 func titleText(s *swt.Shell) string {
@@ -129,6 +143,12 @@ func (b *toolbarBar) HandleEvent(e *swt.Event) {
 		s.GetDisplay().RemoveListener(swt.Settings, b)
 		disposeImages(b.images)
 		disposeImages(b.menuImages)
+		if b.tintImage != nil {
+			b.tintImage.Dispose()
+		}
+		if b.headers != nil && b.headers.content != nil {
+			b.headers.content.clearTint()
+		}
 		delete(bars, s)
 		return
 	}
@@ -145,30 +165,90 @@ func (b *toolbarBar) HandleEvent(e *swt.Event) {
 
 // build makes the bar again from the items, or removes it when there are none or no content column.
 func (b *toolbarBar) build() {
+	for item, search := range b.searches {
+		if search.field == nil {
+			continue
+		}
+		if search.field.Unwrap().IsDisposed() {
+			delete(b.searches, item)
+			continue
+		}
+		b.searches[item] = barSearch{text: search.field.Text(), selection: search.field.Unwrap().GetSelection()}
+	}
+	b.search = nil
+	for _, o := range b.overflows {
+		if !o.panel.Unwrap().IsDisposed() {
+			o.panel.Unwrap().RemoveControlListener(o.resized)
+		}
+	}
 	b.overflows = nil
 	disposeImages(b.menuImages)
 	b.menuImages = nil
 	if b.panel != nil {
-		b.panel.Unwrap().Dispose()
-		b.panel, b.title, b.icons, b.lead, b.search = nil, nil, nil, nil, nil
-		disposeImages(b.images)
-		b.images = nil
+		if b.tintImage != nil {
+			if !b.panel.Unwrap().IsDisposed() {
+				b.panel.Unwrap().SetBackgroundImage(nil)
+			}
+			b.tintImage.Dispose()
+			b.tintImage = nil
+		}
+		b.disposeRow(b.panel)
+		b.panel, b.title, b.icons, b.lead = nil, nil, nil, nil
+		b.tint = barTint{}
 	}
 	if b.side != nil {
 		b.side.Unwrap().Dispose()
 		b.side, b.sideIcons = nil, nil
 	}
 	if b.strip != nil {
-		b.strip.Unwrap().Dispose()
+		b.disposeRow(b.strip)
 		b.strip, b.stripIcons = nil, nil
 	}
+	disposeImages(b.images)
+	b.images = nil
+	b.headers = headersOf(b.w.Unwrap())
 	if b.content != nil && len(b.items) > 0 {
 		b.fill()
+	} else if b.headers != nil && b.headers.content != nil {
+		b.headers.content.clearTint()
+	}
+	for item, search := range b.searches {
+		if search.field == nil {
+			delete(b.searches, item)
+		}
 	}
 	if b.sidebar != nil {
 		b.sidebar.AsComposite().Layout()
 	}
 	b.w.Unwrap().Layout()
+	for _, o := range b.overflows {
+		if b.toolHeader(o.panel) != nil {
+			o.fit()
+			o.panel.Relayout()
+		}
+	}
+}
+
+func (b *toolbarBar) detachHeader(p *gowt.Panel) {
+	if b.panel == p {
+		b.panel, b.icons = nil, nil
+	}
+	if b.strip == p {
+		b.strip, b.stripIcons = nil, nil
+	}
+	if b.search != nil && !b.search.Unwrap().IsDisposed() && b.search.Unwrap().GetParent() == p.Unwrap() {
+		b.search = nil
+	}
+	b.overflows = slices.DeleteFunc(b.overflows, func(o *barOverflow) bool { return o.panel == p })
+}
+
+func (b *toolbarBar) disposeRow(p *gowt.Panel) {
+	if h := b.toolHeader(p); h != nil {
+		h.clear()
+		syncRowColumns(p)
+	} else {
+		p.Unwrap().Dispose()
+	}
 }
 
 // sideAdder is the sidebar as a gowt container the side row can be added to; nil if it is not one.
@@ -184,8 +264,9 @@ func (b *toolbarBar) inspectorPane() *pane { return inspectorOf(b.w) }
 // leading edge, SidebarTrailing and SidebarEnd items at its end), the bar itself (lead navigational
 // items, then the centered ones, then the trailing ones), and the inspector strip. Without a sidebar or an inspector the
 // respective items keep their places as ordinary trailing items.
-func barZones(items []ToolbarItem, hasSidebar, hasInspector bool) (over, sideEnd, lead, centered, trail, insp []ToolbarItem, spaced bool) {
-	for _, it := range items {
+func barZones(items []ToolbarItem, hasSidebar, hasInspector bool) (over, sideEnd, lead, centered, trail, insp []*ToolbarItem, spaced bool) {
+	for i := range items {
+		it := &items[i]
 		switch {
 		case it.SidebarTrailing && !it.Space && hasSidebar:
 			sideEnd = append(sideEnd, it)
@@ -209,7 +290,7 @@ func barZones(items []ToolbarItem, hasSidebar, hasInspector bool) (over, sideEnd
 
 // contentBarShown reports whether the content row has something to draw: the title, a content item,
 // or the copy of a sidebar item shown while the sidebar is hidden.
-func contentBarShown(title string, over, sideEnd, lead, centered, trail []ToolbarItem, sidebarShown bool) bool {
+func contentBarShown(title string, over, sideEnd, lead, centered, trail []*ToolbarItem, sidebarShown bool) bool {
 	if title != "" || len(lead) > 0 || len(centered) > 0 || len(trail) > 0 {
 		return true
 	}
@@ -220,6 +301,9 @@ func contentBarShown(title string, over, sideEnd, lead, centered, trail []Toolba
 func (b *toolbarBar) contentBarNeeded() bool {
 	if b.content == nil || len(b.items) == 0 {
 		return false
+	}
+	if h := headersOf(b.w.Unwrap()); h != nil && h.content != nil {
+		return true
 	}
 	side := b.sideAdder()
 	over, sideEnd, lead, centered, trail, _, _ := barZones(b.items, side != nil, b.inspectorPane() != nil)
@@ -238,32 +322,45 @@ func (b *toolbarBar) fill() {
 	over, sideEnd, lead, centered, trail, insp, spaced := barZones(b.items, side != nil, b.inspectorPane() != nil)
 	shown := b.sidebar != nil && b.sidebar.AsComposite().GetVisible()
 	title := titleText(b.w.Unwrap())
+	h := b.headers
+	b.sidebarVisible, b.inspectorVisible = shown, b.inspectorPane().visible()
 	var cells []barCell
-	if contentBarShown(title, over, sideEnd, lead, centered, trail, shown) {
+	if h != nil && h.inspector != nil && !b.inspectorPane().visible() {
+		trail = append(trail, insp...)
+		insp = nil
+	}
+	if h != nil && h.content != nil {
+		b.fillContentHeader(h.content, shown, over, sideEnd, lead, centered, trail)
+	} else if contentBarShown(title, over, sideEnd, lead, centered, trail, shown) {
 		var p *gowt.Panel
 		b.w.Add(gowt.Grid(len(over)+len(sideEnd)+len(lead)+len(centered)+len(trail)+4, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.Ref(&p)))
 		raisePaneHeader(p.Unwrap())
 		applyTrailingPadding(p, b.trailingInset)
 		p.Unwrap().SetBackgroundMode(swt.INHERIT_DEFAULT)
 		p.Unwrap().AddPaintListener(painter(func(e *swt.PaintEvent) {
+			if hasPaneCards(b.w.Unwrap()) {
+				return
+			}
 			r := p.Unwrap().GetClientArea()
 			e.Gc.SetForeground(b.line)
 			e.Gc.DrawLine(0, r.Height-1, r.Width, r.Height-1)
 		}))
 		b.panel = p
-		for _, it := range over {
+		for _, item := range over {
+			it := *item
 			it.ID = "" // the copy is hidden while the sidebar shows; the ID belongs to the item in the sidebar row
-			c := b.item(p, it, &b.icons)
+			c := b.item(p, &it, &b.icons)
 			if c != nil {
 				c.SetVisible(!shown)
 				b.lead = append(b.lead, c)
 			}
 			cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
 		}
-		for _, it := range sideEnd {
+		for _, item := range sideEnd {
+			it := *item
 			// The copy stands at the leading edge while the sidebar is hidden, as on macOS.
 			it.ID = ""
-			c := b.item(p, it, &b.icons)
+			c := b.item(p, &it, &b.icons)
 			if c != nil {
 				c.SetVisible(!shown)
 				b.lead = append(b.lead, c)
@@ -272,7 +369,7 @@ func (b *toolbarBar) fill() {
 		}
 		for _, it := range lead {
 			c := b.item(p, it, &b.icons)
-			cells = append(cells, barCell{item: it, widget: c, flex: it.Space})
+			cells = append(cells, barCell{item: *it, widget: c, flex: it.Space})
 		}
 		growTitle := !spaced && len(centered) == 0
 		p.Add(gowt.Label(title, gowt.Cell(gowt.GridCell{GrowX: growTitle, Align: gowt.AlignFill, VAlign: gowt.AlignCenter}), gowt.Ref(&b.title)))
@@ -293,60 +390,68 @@ func (b *toolbarBar) fill() {
 			cells = append(cells, barCell{flex: true})
 			for _, it := range centered {
 				c := b.item(p, it, &b.icons)
-				cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
+				cells = append(cells, barCell{item: *it, widget: c, overflow: true, flex: it.Space})
 			}
 			p.Add(gowt.Spacer())
 			cells = append(cells, barCell{flex: true})
 		}
 		for _, it := range trail {
 			c := b.item(p, it, &b.icons)
-			cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
+			cells = append(cells, barCell{item: *it, widget: c, overflow: true, flex: it.Space})
 		}
 		b.newOverflow(p, cells, &b.icons)
 		syncRowColumns(p)
 	}
-	if len(over) > 0 || len(sideEnd) > 0 {
+	if (len(over) > 0 || len(sideEnd) > 0) && (shown || h == nil || h.content == nil) {
 		// The row is a window child that barTop places over the sidebar card: inside the sidebar
 		// it would be the first child and push the outline down off the card header.
 		n := len(over) + len(sideEnd) + 1
 		b.w.Add(gowt.Grid(n, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.Ref(&b.side)))
 		raisePaneHeader(b.side.Unwrap())
-		stylePaneHeader(b.side.Unwrap(), true)
+		stylePaneHeader(b.side.Unwrap(), b.sidebar.AsComposite())
 		b.side.Unwrap().SetBackgroundMode(swt.INHERIT_DEFAULT)
 		cells = nil
 		for _, it := range over {
 			c := b.item(b.side, it, &b.sideIcons)
-			cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
+			cells = append(cells, barCell{item: *it, widget: c, overflow: true, flex: it.Space})
 		}
 		if len(sideEnd) > 0 {
 			b.side.Add(gowt.Spacer())
 			cells = append(cells, barCell{flex: true})
 			for _, it := range sideEnd {
 				c := b.item(b.side, it, &b.sideIcons)
-				cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
+				cells = append(cells, barCell{item: *it, widget: c, overflow: true, flex: it.Space})
 			}
 		}
 		b.newOverflow(b.side, cells, &b.sideIcons)
 		syncRowColumns(b.side)
 	}
 	if len(insp) > 0 {
-		// The strip is a window child that barTop places, as the bar is: inside the inspector it would
-		// take the inspector's padding and miss the bar's height.
-		b.w.Add(gowt.Grid(len(insp)+1, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.Ref(&b.strip)))
-		st := b.strip.Unwrap()
-		raisePaneHeader(st)
-		applyTrailingPadding(b.strip, b.trailingInset)
-		stylePaneHeader(st, true)
-		st.SetBackgroundMode(swt.INHERIT_DEFAULT)
-		st.AddPaintListener(painter(func(e *swt.PaintEvent) {
-			r := st.GetClientArea()
-			e.Gc.SetForeground(b.stripLine)
-			e.Gc.DrawLine(0, r.Height-1, r.Width, r.Height-1)
-		}))
-		cells = nil
-		for _, it := range insp {
-			c := b.item(b.strip, it, &b.stripIcons)
-			cells = append(cells, barCell{item: it, widget: c, overflow: true, flex: it.Space})
+		var before []*swt.Control
+		if h != nil && h.inspector != nil {
+			b.strip = h.Inspector
+			before = b.strip.Unwrap().GetChildren()
+		} else {
+			// The strip is a window child that barTop places, as the bar is: inside the inspector it would
+			// take the inspector's padding and miss the bar's height.
+			b.w.Add(gowt.Grid(len(insp)+1, gowt.Padding(gowt.Scaled(8)), gowt.Gap(gowt.Scaled(6)), gowt.Ref(&b.strip)))
+			st := b.strip.Unwrap()
+			raisePaneHeader(st)
+			applyTrailingPadding(b.strip, b.trailingInset)
+			stylePaneHeader(st, nil)
+			st.SetBackgroundMode(swt.INHERIT_DEFAULT)
+			st.AddPaintListener(painter(func(e *swt.PaintEvent) {
+				if hasPaneCards(b.w.Unwrap()) {
+					return
+				}
+				r := st.GetClientArea()
+				e.Gc.SetForeground(b.stripLine)
+				e.Gc.DrawLine(0, r.Height-1, r.Width, r.Height-1)
+			}))
+		}
+		cells := append(headerCells(before), b.addItems(b.strip, insp, &b.stripIcons)...)
+		if h != nil && h.inspector != nil {
+			h.inspector.record(before)
 		}
 		b.newOverflow(b.strip, cells, &b.stripIcons)
 		syncRowColumns(b.strip)
@@ -354,8 +459,54 @@ func (b *toolbarBar) fill() {
 	b.restyle(true)
 }
 
+func (b *toolbarBar) addItems(p *gowt.Panel, items []*ToolbarItem, icons *[]func(on, off string) []*swt.Image) []barCell {
+	cells := make([]barCell, 0, len(items))
+	for _, it := range items {
+		cells = append(cells, barCell{item: *it, widget: b.item(p, it, icons), overflow: true, flex: it.Space})
+	}
+	return cells
+}
+
+func headerCells(children []*swt.Control) []barCell {
+	cells := make([]barCell, 0, len(children))
+	for _, child := range children {
+		cells = append(cells, barCell{appControl: child})
+	}
+	return cells
+}
+
+func (b *toolbarBar) fillContentHeader(h *toolHeader, sidebarShown bool, over, sideEnd, lead, centered, trail []*ToolbarItem) {
+	p := h.panel
+	b.panel = p
+	p.Unwrap().SetBackgroundMode(swt.INHERIT_DEFAULT)
+	before := p.Unwrap().GetChildren()
+	if !sidebarShown {
+		lead = slices.Concat(over, sideEnd, lead)
+	}
+	cells := b.addItems(p, lead, &b.icons)
+	if len(before) > 0 {
+		for _, cell := range cells {
+			if cell.widget != nil {
+				barControl(cell.widget).MoveAbove(before[0])
+			}
+		}
+	}
+	cells = append(cells, headerCells(before)...)
+	if len(centered) > 0 {
+		p.Add(gowt.Spacer())
+		cells = append(cells, barCell{flex: true})
+		cells = append(cells, b.addItems(p, centered, &b.icons)...)
+		trail = append([]*ToolbarItem{{Space: true}}, trail...)
+	}
+	cells = append(cells, b.addItems(p, trail, &b.icons)...)
+	h.record(before)
+	b.newOverflow(p, cells, &b.icons)
+	syncRowColumns(p)
+}
+
 // item adds it to p and returns its widget, nil for a Space.
-func (b *toolbarBar) item(p *gowt.Panel, it ToolbarItem, icons *[]func(on, off string) []*swt.Image) gowt.Widget {
+func (b *toolbarBar) item(p *gowt.Panel, item *ToolbarItem, icons *[]func(on, off string) []*swt.Image) gowt.Widget {
+	it := *item
 	switch {
 	case it.Space:
 		p.Add(gowt.Spacer())
@@ -373,6 +524,14 @@ func (b *toolbarBar) item(p *gowt.Panel, it ToolbarItem, icons *[]func(on, off s
 		}
 		p.Add(gowt.Text(opts...))
 		t.SetHint(it.Title)
+		if state := b.searches[item]; state.selection != nil {
+			t.SetText(state.text)
+			t.Unwrap().SetSelectionSelection(state.selection)
+		}
+		if b.searches == nil {
+			b.searches = make(map[*ToolbarItem]barSearch)
+		}
+		b.searches[item] = barSearch{field: t}
 		t.OnChange(it.OnSearch)
 		t.Unwrap().AddSelectionListener(swt.SelectionListenerWidgetDefaultSelectedAdapter(func(*swt.SelectionEvent) { it.OnSearch(t.Text()) }))
 		if b.search == nil {
@@ -432,6 +591,7 @@ func (b *toolbarBar) item(p *gowt.Panel, it ToolbarItem, icons *[]func(on, off s
 type barCell struct {
 	item           ToolbarItem
 	widget         gowt.Widget
+	appControl     *swt.Control
 	overflow, flex bool
 }
 
@@ -445,13 +605,20 @@ type barOverflow struct {
 	hidden  []int
 	applied []int
 	fitting bool
+	resized swt.ControlListener
 }
 
 func (b *toolbarBar) newOverflow(p *gowt.Panel, cells []barCell, icons *[]func(on, off string) []*swt.Image) {
 	o := &barOverflow{bar: b, panel: p, cells: cells}
 	b.overflows = append(b.overflows, o)
 	o.icons = icons
-	p.Unwrap().AddControlListener(swt.ControlListenerControlResizedAdapter(func(*swt.ControlEvent) { o.fit() }))
+	o.resized = swt.ControlListenerControlResizedAdapter(func(*swt.ControlEvent) {
+		o.fit()
+		if p == b.panel && b.toolHeader(p) != nil {
+			b.updateTint()
+		}
+	})
+	p.Unwrap().AddControlListener(o.resized)
 }
 
 func (o *barOverflow) setButtonVisible(on bool) {
@@ -459,6 +626,9 @@ func (o *barOverflow) setButtonVisible(on bool) {
 		var tb *gowt.ToolBarView
 		o.panel.Add(gowt.ToolBar(gowt.Flat(), gowt.Place(gowt.AlignStart, gowt.AlignCenter), gowt.Size(0, gowt.Spacing.ControlHeight), gowt.Ref(&tb)))
 		o.button = tb
+		if h := o.bar.toolHeader(o.panel); h != nil {
+			h.controls = append(h.controls, &tb.Unwrap().Control)
+		}
 		toolItem(tb, ToolbarItem{Title: "More", Symbol: "ellipsis", OnClick: o.show}, 16, o.icons)
 		o.bar.restyle(true)
 	}
@@ -551,23 +721,44 @@ func (o *barOverflow) fit() {
 
 func (o *barOverflow) required(hidden []int) int32 {
 	width := int32(gowt.Scaled(8) + gowt.Scaled(8+o.bar.trailingInset))
+	gap := int32(gowt.Scaled(6))
+	if o.bar.toolHeader(o.panel) != nil {
+		l := o.panel.Unwrap().GetLayout().Impl().(swt.GridLayoutLike).AsGridLayout()
+		width, gap = l.MarginLeft+l.MarginRight+2*l.MarginWidth, l.HorizontalSpacing
+	}
 	visible := 0
 	for i, c := range o.cells {
 		if hasIndex(hidden, i) || c.widget != nil && !c.widget.Visible() && !hasIndex(o.applied, i) {
 			continue
 		}
-		visible++
-		if c.flex || c.widget == nil {
+		ctl := c.appControl
+		if ctl != nil && ctl.IsDisposed() {
 			continue
 		}
-		ctl := barControl(c.widget)
+		if ctl == nil && c.widget != nil && !c.flex {
+			ctl = barControl(c.widget)
+		}
+		if ctl == nil {
+			visible++
+			continue
+		}
 		// A hinted widget (the pill segments) measures at the SWT default 64 px without its hint;
 		// the layout data carries the width the layout would give it.
 		hint := swt.DEFAULT
 		if gd, ok := ctl.GetLayoutData().(*swt.GridData); ok {
+			if c.appControl != nil && gd.Exclude {
+				continue
+			}
 			hint = gd.WidthHint
+			width += gd.HorizontalIndent
+			if gd.GrabExcessHorizontalSpace && gd.MinimumWidth != swt.DEFAULT {
+				width += gd.MinimumWidth
+				visible++
+				continue
+			}
 		}
 		width += ctl.ComputeSize(hint, swt.DEFAULT).X
+		visible++
 	}
 	if len(hidden) > 0 {
 		visible++
@@ -577,7 +768,7 @@ func (o *barOverflow) required(hidden []int) int32 {
 			width += o.button.Unwrap().ComputeSize(swt.DEFAULT, swt.DEFAULT).X
 		}
 	}
-	return width + int32(max(visible-1, 0)*gowt.Scaled(6))
+	return width + int32(max(visible-1, 0))*gap
 }
 
 func (o *barOverflow) apply(i int, hide bool) {
@@ -778,8 +969,10 @@ func (b *toolbarBar) setTrailingInset(points int) {
 	if b.panel == nil {
 		return
 	}
-	applyTrailingPadding(b.panel, b.trailingInset)
-	if b.strip != nil {
+	if b.toolHeader(b.panel) == nil {
+		applyTrailingPadding(b.panel, b.trailingInset)
+	}
+	if b.strip != nil && b.toolHeader(b.strip) == nil {
 		applyTrailingPadding(b.strip, b.trailingInset)
 	}
 	b.w.Unwrap().Layout()
@@ -803,6 +996,12 @@ func barSmallFont() gowt.Font {
 // sidebarShown moves the Sidebar items to the start of the bar while the sidebar is hidden; the row in
 // the sidebar hides with it.
 func (b *toolbarBar) sidebarShown(on bool) {
+	if b.headers != nil && b.headers.content != nil {
+		if b.sidebarVisible != on {
+			b.build()
+		}
+		return
+	}
 	if b.contentBarNeeded() != (b.panel != nil) {
 		b.build()
 		return
@@ -856,9 +1055,15 @@ func (b *toolbarBar) restyle(force bool) {
 		return
 	}
 	bg := b.content.GetBackground().GetRGB()
+	if h := b.toolHeader(b.panel); h != nil {
+		bg = h.panel.Unwrap().GetBackground().GetRGB()
+	}
 	sbg := *bg
 	if p := b.inspectorPane(); b.strip != nil && p.visible() {
 		sbg = *p.c.GetBackground().GetRGB()
+	}
+	if h := b.toolHeader(b.strip); h != nil {
+		sbg = *h.panel.Unwrap().GetBackground().GetRGB()
 	}
 	sidebg := *bg
 	if b.sidebar != nil {
@@ -873,8 +1078,12 @@ func (b *toolbarBar) restyle(force bool) {
 	b.images = nil
 	if b.panel != nil {
 		p := b.panel.Unwrap()
-		p.SetBackgroundWithColor(swt.NewColorRgb(bg))
-		b.title.Unwrap().SetForeground(swt.NewColorRgb(&fg))
+		if b.toolHeader(b.panel) == nil {
+			p.SetBackgroundWithColor(swt.NewColorRgb(bg))
+		}
+		if b.title != nil {
+			b.title.Unwrap().SetForeground(swt.NewColorRgb(&fg))
+		}
 		b.line = swt.NewColorRgb(blend(*bg, fg, 12))
 		for _, set := range b.icons {
 			b.images = append(b.images, set(hexRGB(fg), hexRGB(*blend(*bg, fg, 40)))...)
@@ -891,7 +1100,9 @@ func (b *toolbarBar) restyle(force bool) {
 	}
 	if b.strip != nil {
 		tfg := barForeground(*b.w.Unwrap().GetDisplay().GetSystemColor(swt.COLOR_WIDGET_FOREGROUND).GetRGB(), sbg)
-		b.strip.Unwrap().SetBackgroundWithColor(swt.NewColorRgb(&sbg))
+		if b.toolHeader(b.strip) == nil {
+			b.strip.Unwrap().SetBackgroundWithColor(swt.NewColorRgb(&sbg))
+		}
 		b.stripLine = swt.NewColorRgb(blend(sbg, tfg, 12))
 		for _, set := range b.stripIcons {
 			b.images = append(b.images, set(hexRGB(tfg), hexRGB(*blend(sbg, tfg, 40)))...)
@@ -900,6 +1111,54 @@ func (b *toolbarBar) restyle(force bool) {
 	}
 	disposeImages(old)
 	b.rebuildMenus()
+	b.updateTint()
+}
+
+type barTint struct {
+	color  gowt.RGBA
+	base   swt.RGB
+	height int32
+}
+
+func (b *toolbarBar) updateTint() {
+	if b.panel == nil || b.panel.Unwrap().IsDisposed() {
+		return
+	}
+	p := b.panel.Unwrap()
+	if h := b.toolHeader(b.panel); h != nil {
+		h.updateTint()
+		return
+	}
+	color, _ := b.content.GetDataKey(glassTintKey).(gowt.RGBA)
+	tint := barTint{color: color, base: b.bg, height: p.GetSize().Y}
+	if tint.color.A == 0 || tint.height == 0 {
+		tint = barTint{}
+	}
+	if tint == b.tint {
+		return
+	}
+	old := b.tintImage
+	b.tint, b.tintImage = tint, nil
+	if tint.height > 0 {
+		b.tintImage = tint.image(p.GetDisplay(), 0, tint.height)
+	}
+	p.SetBackgroundImage(b.tintImage)
+	if old != nil {
+		old.Dispose()
+	}
+}
+
+func (tint barTint) image(d *swt.Display, offset, height int32) *swt.Image {
+	data := swt.NewImageData(1, height, 24, swt.NewPaletteDataRedMaskGreenMaskBlueMask(0xff0000, 0xff00, 0xff))
+	for y := int32(0); y < height; y++ {
+		t := float64(y+offset) / float64(max(tint.height-1, 1))
+		alpha := float64(tint.color.A) / 255 * max(0, min(1-0.3*t, 1.7*(1-t)))
+		r := int32(float64(tint.base.Red)*(1-alpha) + float64(tint.color.R)*alpha + 0.5)
+		g := int32(float64(tint.base.Green)*(1-alpha) + float64(tint.color.G)*alpha + 0.5)
+		b := int32(float64(tint.base.Blue)*(1-alpha) + float64(tint.color.B)*alpha + 0.5)
+		data.SetPixel(0, y, r<<16|g<<8|b)
+	}
+	return swt.NewImageDeviceData(d, data)
 }
 
 // barForeground is the system text colour fg, or near black or near white where fg does not read on
@@ -960,10 +1219,13 @@ func barTop(s *swt.Shell, rowY int32, sb, ct, ib [4]int32) {
 	}
 	h := barHeight(s)
 	if h <= 0 {
+		b.restyle(false)
+		b.updateTint()
 		return
 	}
+	inlineStrip := b.toolHeader(b.strip) != nil
 	stripW := int32(0)
-	if st := b.strip; st != nil && ib[2] <= 0 {
+	if st := b.strip; st != nil && !inlineStrip && ib[2] <= 0 {
 		stripW = st.Unwrap().ComputeSize(swt.DEFAULT, h).X
 		for _, o := range b.overflows {
 			if o.panel == b.strip {
@@ -979,17 +1241,18 @@ func barTop(s *swt.Shell, rowY int32, sb, ct, ib [4]int32) {
 			p.SetBounds(side[0], side[1], side[2], side[3])
 		}
 	}
-	if b.strip != nil {
+	if b.strip != nil && !inlineStrip {
 		st := b.strip.Unwrap()
 		st.SetVisible(strip[2] > 0 && strip[3] > 0)
 		if strip[2] > 0 && strip[3] > 0 {
 			st.SetBounds(strip[0], strip[1], strip[2], strip[3])
 		}
 	}
-	if b.panel != nil {
+	if b.panel != nil && b.toolHeader(b.panel) == nil {
 		b.panel.Unwrap().SetBounds(bar[0], bar[1], bar[2], bar[3])
 	}
 	b.restyle(false)
+	b.updateTint()
 }
 
 // barRowHeights returns the height each fallback bar row takes: the tallest row height where the
@@ -1000,22 +1263,22 @@ func barRowHeights(s *swt.Shell) (content, side, strip int32) {
 		return
 	}
 	h := int32(0)
-	if b.panel != nil {
+	if b.panel != nil && b.toolHeader(b.panel) == nil {
 		h = max(h, b.panel.Unwrap().ComputeSize(swt.DEFAULT, swt.DEFAULT).Y)
 	}
 	if b.side != nil {
 		h = max(h, b.side.Unwrap().ComputeSize(swt.DEFAULT, swt.DEFAULT).Y)
 	}
-	if b.strip != nil {
+	if b.strip != nil && b.toolHeader(b.strip) == nil {
 		h = max(h, b.strip.Unwrap().ComputeSize(swt.DEFAULT, swt.DEFAULT).Y)
 	}
-	if b.panel != nil {
+	if b.panel != nil && b.toolHeader(b.panel) == nil {
 		content = h
 	}
 	if b.side != nil {
 		side = h
 	}
-	if b.strip != nil {
+	if b.strip != nil && b.toolHeader(b.strip) == nil {
 		strip = h
 	}
 	return

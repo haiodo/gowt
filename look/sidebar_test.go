@@ -168,12 +168,19 @@ func TestContentFullHeightFrames(t *testing.T) {
 		t.Fatalf("no strip changed the frame: %v", got)
 	}
 	p := &pane{l: &paneLayout{contentFullHeight: true}, kind: sidebarPane, width: 220}
-	_, _, _, sh := p.sidebarFrames(10, 20, 900, 600, 52)
+	_, sb, ct, sh := p.sidebarFrames(10, 20, 900, 600, 52)
 	wantY, wantH := int32(20), int32(600)
 	if paneHeaderRows() {
 		wantY, wantH = 20+cardTop(), 600-cardTop()-sidebarInset()
 	}
 	if sh[1] != wantY || sh[3] != wantH {
 		t.Fatalf("content full height sash %v, want y %d height %d", sh, wantY, wantH)
+	}
+	div := sidebarDivider()
+	if div > 0 && (sh[0] != sb[0]+sb[2] || sh[0]+sh[2] != ct[0]) {
+		t.Fatalf("full-height sash %v must fill the gap from sidebar %v to content %v", sh, sb, ct)
+	}
+	if got := sidebarWidthAt(sh[0]-10-p.sidebarSashOffset(div), p.inset(), div); got != p.width {
+		t.Fatalf("drag at the full-height sash's position gave width %d, want %d", got, p.width)
 	}
 }

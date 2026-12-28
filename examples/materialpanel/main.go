@@ -1,6 +1,6 @@
 // Command materialpanel puts a code panel under a diagram canvas as the bottom panel of a sidebar
-// window (look.SetBottomPanel): on macOS 26 its glass and the canvas colour run on under the floating
-// sidebar, and its StyledText paints no background of its own. The sidebar is a Split of a list and
+// window (look.SetBottomPanel): the Code card contains StyledText that paints no background of its own.
+// The sidebar is a Split of a list and
 // an outline with a hairline between them (gowt.Divider). The inspector edits the Server box with
 // small Number fields (a label or an icon inside the frame, a unit after the value, a drag on the
 // label that scrubs the value) and has the small controls of an inspector: a collapsible section
@@ -13,6 +13,7 @@ import (
 	"github.com/haiodo/gowt"
 	"github.com/haiodo/gowt/icons"
 	"github.com/haiodo/gowt/look"
+	"github.com/haiodo/gowt/qa"
 	"github.com/haiodo/gowt/rx"
 )
 
@@ -36,15 +37,21 @@ func main() {
 	err := gowt.Run(func(app *gowt.App) {
 		w := app.Window("Diagram")
 		w.SetSize(1000, 640)
+		look.SetTitleVisible(w, false)
+		look.SetFullSizeContent(w, true)
 		paper := gowt.Adaptive{Light: gowt.RGB{R: 255, G: 255, B: 255}, Dark: gowt.RGB{R: 30, G: 30, B: 30}}
+		frame := gowt.Adaptive{Light: gowt.RGB{R: 244, G: 245, B: 247}, Dark: gowt.RGB{R: 18, G: 20, B: 22}}
+		border := gowt.Adaptive{Light: gowt.RGB{R: 205, G: 208, B: 212}, Dark: gowt.RGB{R: 61, G: 63, B: 73}}
 		var sidebar, content, codePane, insp *gowt.Panel
+		var canvasHeader, inspectorHeader *gowt.Panel
+		var canvasCard *gowt.SectionView
 		var canvas *gowt.CanvasView
 		grey := gowt.RGB{R: 142, G: 142, B: 147} // systemGray, the same in light and dark
 		field := func(min, max float64, opts ...gowt.Option) gowt.Option {
 			return gowt.Number(min, max, append([]gowt.Option{gowt.Small(), gowt.GrowX()}, opts...)...)
 		}
 		w.Add(
-			gowt.VBox(gowt.Ref(&sidebar), gowt.Padding(0),
+			gowt.VBox(gowt.Ref(&sidebar), gowt.ID("sidebar"), gowt.Padding(0),
 				gowt.Split(gowt.Vertical(), gowt.Divider(), gowt.Grow(),
 					gowt.List([]string{"Overview", "Network", "Storage"}, gowt.NoBorder(), gowt.Selected(0)),
 					gowt.Tree(gowt.NoBorder(), gowt.Init(func(t *gowt.TreeView) {
@@ -54,37 +61,84 @@ func main() {
 						n.SetExpanded(true)
 					})))),
 			// the content's background runs on under the floating sidebar
-			gowt.VBox(gowt.Ref(&content), gowt.Padding(0), gowt.Background(paper),
-				gowt.Canvas(diagram, gowt.Ref(&canvas), gowt.Grow(), gowt.Background(paper))),
-			gowt.VBox(gowt.Ref(&codePane), gowt.Padding(gowt.Spacing.SM),
-				gowt.StyledText(gowt.NoBackground(), gowt.NoBorder(), gowt.Scrollbars(), gowt.LineNumbers(), gowt.Grow(),
-					gowt.Init(func(t *gowt.StyledTextView) { t.SetFont(gowt.Type.Mono); t.SetText(source) }))),
-			gowt.VBox(gowt.Ref(&insp), gowt.Padding(gowt.Spacing.MD),
-				gowt.Label("Server", gowt.Typeface(gowt.Type.BodyStrong)),
-				gowt.Label("2 edges", gowt.Foreground(gowt.SecondaryText)),
-				gowt.Grid(2, gowt.GrowX(), gowt.Gap(gowt.Spacing.SM),
-					field(0, 2000, gowt.Prefix("X"), gowt.Bind(serverX), gowt.ID("x")),
-					field(0, 2000, gowt.Prefix("Y"), gowt.Bind(serverY), gowt.ID("y")),
-					field(20, 2000, gowt.Prefix("W"), gowt.Suffix("px"), gowt.Bind(serverW), gowt.ID("w")),
-					field(20, 2000, gowt.Prefix("H"), gowt.Suffix("px"), gowt.Bind(serverH), gowt.ID("h"))),
-				field(0, 100, gowt.PrefixImage(icons.FromSVG(app, []byte(droplet), 12, grey)), gowt.Suffix("%"),
-					gowt.Step(0.5), gowt.Bind(opacity), gowt.ID("opacity")),
-				gowt.Text(gowt.Prefix("Label"), gowt.Small(), gowt.Border(), gowt.Value("Server"), gowt.GrowX(), gowt.ID("label")),
-				inspectorControls(app)))
+			gowt.VBox(gowt.Ref(&content), gowt.Padding(4), gowt.Background(frame),
+				gowt.Section(gowt.Grow(), gowt.Ref(&canvasCard), gowt.ID("canvas-card"), gowt.Background(paper), gowt.CardBorder(border),
+					gowt.VBox(gowt.Grow(), gowt.Background(paper), gowt.Padding(0), gowt.Gap(0),
+						gowt.HBox(gowt.GrowX(), gowt.ID("canvas-drag"), gowt.Ref(&canvasHeader), gowt.Size(0, gowt.Scaled(34)),
+							gowt.Padding(gowt.Scaled(6)),
+							gowt.Label("Diagram", gowt.ID("document-title"), gowt.Typeface(gowt.Type.BodyStrong), gowt.Size(1, 0), gowt.GrowX())),
+						gowt.Canvas(diagram, gowt.ID("canvas"), gowt.Ref(&canvas), gowt.Grow(), gowt.Background(paper))))),
+			gowt.VBox(gowt.Ref(&codePane), gowt.Padding(4), gowt.Background(frame),
+				gowt.Section(gowt.Grow(), gowt.ID("code-card"), gowt.CardBorder(border),
+					gowt.StyledText(gowt.NoBackground(), gowt.NoBorder(), gowt.Scrollbars(), gowt.LineNumbers(), gowt.Grow(),
+						gowt.Init(func(t *gowt.StyledTextView) { t.SetFont(gowt.Type.Mono); t.SetText(source) })))),
+			gowt.VBox(gowt.Ref(&insp), gowt.Padding(4),
+				gowt.Section(gowt.Grow(), gowt.ID("inspector-card"), gowt.CardBorder(border),
+					gowt.VBox(gowt.Grow(), gowt.Padding(0), gowt.Gap(gowt.Spacing.SM),
+						gowt.HBox(gowt.GrowX(), gowt.ID("inspector-drag"), gowt.Ref(&inspectorHeader), gowt.Size(0, gowt.Scaled(34))),
+						gowt.Label("Server", gowt.Typeface(gowt.Type.BodyStrong)),
+						gowt.Label("2 edges", gowt.Foreground(gowt.SecondaryText)),
+						gowt.Grid(2, gowt.GrowX(), gowt.Gap(gowt.Spacing.SM),
+							field(0, 2000, gowt.Prefix("X"), gowt.Bind(serverX), gowt.ID("x")),
+							field(0, 2000, gowt.Prefix("Y"), gowt.Bind(serverY), gowt.ID("y")),
+							field(20, 2000, gowt.Prefix("W"), gowt.Suffix("px"), gowt.Bind(serverW), gowt.ID("w")),
+							field(20, 2000, gowt.Prefix("H"), gowt.Suffix("px"), gowt.Bind(serverH), gowt.ID("h"))),
+						field(0, 100, gowt.PrefixImage(icons.FromSVG(app, []byte(droplet), 12, grey)), gowt.Suffix("%"),
+							gowt.Step(0.5), gowt.Bind(opacity), gowt.ID("opacity")),
+						gowt.Text(gowt.Prefix("Label"), gowt.Small(), gowt.Border(), gowt.Value("Server"), gowt.GrowX(), gowt.ID("label")),
+						inspectorControls(app)))))
 		gowt.Watch(canvas, rx.Compute(func() [5]float64 {
 			return [5]float64{float64(serverX.Get()), float64(serverY.Get()), float64(serverW.Get()), float64(serverH.Get()), opacity.Get()}
 		}), func([5]float64) { canvas.Redraw() })
+		look.SetSidebar(w, sidebar, content, gowt.Scaled(200))
+		look.SetBottomPanel(w, content, codePane, gowt.Scaled(200))
+		look.SetMaterial(codePane, false)
+		codePane.SetBackground(frame)
+		look.SetInspector(w, content, insp, gowt.Scaled(260))
+		look.SetMaterial(insp, false)
+		insp.SetBackground(frame)
+		look.SetContentFullHeight(w, true)
+		look.SetInspectorContentFullHeight(w, true)
+		look.SetInspectorEdgeLineVisible(w, false)
+		look.DragsWindow(canvasHeader)
+		look.DragsWindow(inspectorHeader)
+		look.SetToolbarHeaders(w, look.ToolbarHeaders{Content: canvasHeader, Inspector: inspectorHeader, ContentCard: canvasCard})
+		look.SetGlassTint(canvasHeader, gowt.RGB{R: 116, G: 133, B: 153}.Alpha(51))
 		look.SetToolbar(w,
-			look.ToolbarItem{Title: "Hide Sidebar", Symbol: "sidebar.left", SidebarTrailing: true, Plain: true, OnClick: func() {
+			look.ToolbarItem{Title: "Show or Hide Sidebar", ID: "toggle-sidebar", Symbol: "sidebar.left", Sidebar: true, SidebarLead: true, Plain: true, Small: true, OnClick: func() {
 				look.SetSidebarVisible(w, !look.SidebarVisible(w))
 			}},
 			look.ToolbarItem{Space: true},
-			look.ToolbarItem{Title: "Show or Hide Code", Symbol: "terminal", OnClick: func() {
+			look.ToolbarItem{Title: "Reset Server", ID: "reset-server", Symbol: "arrow.clockwise", Small: true, OnClick: func() {
+				serverX.Set(260)
+				serverY.Set(40)
+				serverW.Set(120)
+				serverH.Set(50)
+				opacity.Set(100)
+			}},
+			look.ToolbarItem{Title: "Show or Hide Code", ID: "toggle-code", Symbol: "terminal", Small: true, OnClick: func() {
 				look.SetBottomPanelVisible(w, !look.BottomPanelVisible(w))
+			}},
+			look.ToolbarItem{Space: true, Inspector: true},
+			look.ToolbarItem{Title: "Show or Hide Inspector", ID: "toggle-inspector", Symbol: "sidebar.right", Inspector: true, Small: true, OnClick: func() {
+				look.SetInspectorVisible(w, !look.InspectorVisible(w))
 			}})
-		look.SetSidebar(w, sidebar, content, gowt.Scaled(200))
-		look.SetBottomPanel(w, content, codePane, gowt.Scaled(200))
-		look.SetInspector(w, content, insp, gowt.Scaled(260))
+		qa.Handle("appearance", func(a qa.Args) error {
+			switch a.String("mode") {
+			case "light":
+				app.SetAppearance(gowt.AppearanceLight)
+			case "dark":
+				app.SetAppearance(gowt.AppearanceDark)
+			default:
+				app.SetAppearance(gowt.AppearanceSystem)
+			}
+			return nil
+		})
+		qa.Handle("window-size", func(a qa.Args) error {
+			w.SetSize(a.Int("width"), a.Int("height"))
+			return nil
+		})
+		qa.HandleValue("server-x", func(qa.Args) (any, error) { return serverX.Get(), nil })
 		w.Show()
 	})
 	if err != nil {

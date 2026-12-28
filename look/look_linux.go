@@ -62,6 +62,9 @@ func inspectorInset() int32 { return paneCardInset }
 // syncInspector gives the pane a background of its own: an alpha-0 StyledText over a pane that only
 // inherits the shell's background drew the theme's white base instead.
 func syncInspector(ib *swt.Composite, _ [4]int32, _ bool) {
+	if on, explicit := ib.GetDataKey(materialOnKey).(bool); explicit && !on {
+		return
+	}
 	if _, ok := ib.GetDataKey(materialKey).(*material); !ok {
 		setMaterial(ib, true)
 	}
@@ -207,18 +210,19 @@ const materialKey = "gowt.look.material"
 
 // stylePaneHeader clips the fallback bar row over a pane card to the card's rounded top corners;
 // its transparent background and border let the card's own fill and border show through.
-func stylePaneHeader(c *swt.Composite, on bool) {
-	if !on {
-		gtk.RemoveStyleClass(c.Handle, paneHeaderClass)
-		setPaneCard(c, false)
-		return
-	}
+func stylePaneHeader(c, _ *swt.Composite) {
 	setPaneCard(c, true)
 	gtk.AddStyleClass(c.Handle, paneHeaderClass)
 	c.Redraw()
 }
 
-func raisePaneHeader(*swt.Composite) {}
+// SWT lowers new rows in a mapped parent. Before mapping, raising would change the child order
+// that GTK uses to stack the windows on the first show.
+func raisePaneHeader(c *swt.Composite) {
+	if gtk.GTKGtk_widget_get_mapped(c.GetParent().ParentingHandle()) {
+		c.MoveAbove(nil)
+	}
+}
 
 // setMaterial gives c, as its own SWT background, the theme's window background that the sidebar and
 // inspector panels show: a CSS class lost to the colour c inherits from a coloured parent.

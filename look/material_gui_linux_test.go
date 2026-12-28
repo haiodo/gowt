@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/haiodo/gowt"
+	"github.com/haiodo/gowt/look"
 	"github.com/haiodo/gowt/swt"
 )
 
@@ -38,6 +39,37 @@ func TestInspectorPaneBackground(t *testing.T) {
 		rgb := bg.GetRGB()
 		if got := (gowt.RGB{R: uint8(rgb.Red), G: uint8(rgb.Green), B: uint8(rgb.Blue)}); got != want {
 			t.Errorf("inspector background %v, want %v", got, want)
+		}
+	})
+}
+
+func TestPaneMaterialOffPreservesAdaptiveBackground(t *testing.T) {
+	frame := gowt.Adaptive{Light: gowt.RGB{R: 244, G: 245, B: 247}, Dark: gowt.RGB{R: 18, G: 20, B: 22}}
+	inspectorWindow(t, false, func(app *gowt.App, w *gowt.Window, _, content, insp *gowt.Panel) {
+		var code *gowt.Panel
+		w.Add(gowt.VBox(gowt.Ref(&code), gowt.Label("Code")))
+		look.SetBottomPanel(w, content, code, 120)
+		look.SetMaterial(code, false)
+		look.SetMaterial(insp, false)
+		code.SetBackground(frame)
+		insp.SetBackground(frame)
+		defer app.SetAppearance(gowt.AppearanceSystem)
+
+		for _, mode := range []struct {
+			appearance gowt.Appearance
+			color      gowt.RGB
+		}{{gowt.AppearanceDark, frame.Dark}, {gowt.AppearanceLight, frame.Light}} {
+			app.SetAppearance(mode.appearance)
+			w.Unwrap().Layout()
+			for _, panel := range []struct {
+				name string
+				view *gowt.Panel
+			}{{"Code", code}, {"inspector", insp}} {
+				bg := panel.view.Unwrap().GetBackground().GetRGB()
+				if got := (gowt.RGB{R: uint8(bg.Red), G: uint8(bg.Green), B: uint8(bg.Blue)}); got != mode.color {
+					t.Errorf("%s background %v, want %v", panel.name, got, mode.color)
+				}
+			}
 		}
 	})
 }

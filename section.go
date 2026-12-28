@@ -186,7 +186,16 @@ func drawCard(e *swt.PaintEvent, c *swt.Composite, border Paint) {
 		g.FillRectangle(0, 0, r.Width, r.Height)
 	}
 	g.SetBackground(c.GetBackground())
+	var pattern *swt.Pattern
+	if image := c.GetBackgroundImage(); image != nil {
+		pattern = swt.NewPattern(c.GetDisplay(), image)
+		g.SetBackgroundPattern(pattern)
+	}
 	g.FillRoundRectangle(0, 0, r.Width, r.Height, 2*sectionRadius, 2*sectionRadius)
+	if pattern != nil {
+		g.SetBackgroundPattern(nil)
+		pattern.Dispose()
+	}
 	if border == nil {
 		return
 	}

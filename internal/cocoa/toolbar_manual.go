@@ -1245,6 +1245,52 @@ func (b *ToolbarButtons) List() []ToolbarButton {
 	return out
 }
 
+// ToolbarHeaderInsets reserves space in a custom header for the native toolbar and traffic lights.
+// The header itself gives the available width and lets the pane's margins determine where it starts.
+func ToolbarHeaderInsets(view, header *NSView, gap int) (left, right int) {
+	w, s := toolbarOf(view)
+	if s == nil {
+		return 0, 0
+	}
+	size := header.Bounds()
+	width, height := int(size.Width), int(size.Height)
+	overlaps := func(r [4]int) bool {
+		return r[2] > 0 && r[3] > 0 && r[0] < width && r[0]+r[2] > 0 && r[1] < height && r[1]+r[3] > 0
+	}
+	for i := uintptr(0); i < 3; i++ {
+		b := msg(w, "standardWindowButton:", i)
+		if b != 0 && msg(b, "isHiddenOrHasHiddenAncestor") == 0 {
+			r := toolbarFrame(NewNSViewOverload1(int64(b)), header)
+			if overlaps(r) {
+				left = max(left, r[0]+r[2]+gap)
+			}
+		}
+	}
+	frames := itemFrames(w, header)
+	for i, it := range s.items {
+		r := frames[itemIDPrefix+strconv.Itoa(i)]
+		if !overlaps(r) {
+			r = frames[searchButtonPrefix+strconv.Itoa(i)]
+		}
+		if overlaps(r) {
+			if it.Nav || s.overSidebar(it) || s.overSidebarEnd(it) {
+				left = max(left, r[0]+r[2]+gap)
+			} else {
+				right = max(right, width-r[0]+gap)
+			}
+		}
+	}
+	return left, right
+}
+
+func toolbarFrame(v, view *NSView) [4]int {
+	r := v.ConvertRect_toView_(v.Bounds(), view)
+	if msg(uintptr(view.Id), "isFlipped")&0xff == 0 {
+		r.Y = view.Bounds().Height - r.Y - r.Height
+	}
+	return [4]int{int(math.Round(r.X)), int(math.Round(r.Y)), int(math.Round(r.Width)), int(math.Round(r.Height))}
+}
+
 // itemFrames maps the identifier of each toolbar item on screen to its frame in the coordinates of
 // view, top-left origin. An item without a view of its own has no public frame: the AppKit view
 // showing it answers item, which is not public API, so an item it misses has no frame.
@@ -1258,15 +1304,8 @@ func itemFrames(w uintptr, view *NSView) map[string][4]int {
 	if theme == 0 {
 		return out
 	}
-	flipped := msg(uintptr(view.Id), "isFlipped")&0xff != 0
-	height := view.Bounds().Height
 	rect := func(v uintptr) [4]int {
-		nv := NewNSViewOverload1(int64(v))
-		r := nv.ConvertRect_toView_(nv.Bounds(), view)
-		if !flipped {
-			r.Y = height - r.Y - r.Height
-		}
-		return [4]int{int(math.Round(r.X)), int(math.Round(r.Y)), int(math.Round(r.Width)), int(math.Round(r.Height))}
+		return toolbarFrame(NewNSViewOverload1(int64(v)), view)
 	}
 	toolbarItem := class("NSToolbarItem")
 	var walk func(v uintptr)

@@ -138,7 +138,10 @@ func TestSidebarStates(t *testing.T) {
 	time.Sleep(40 * time.Millisecond)
 	mid := app.Shot("rex-mid")
 	checkMoreInside(t, app)
-	time.Sleep(300 * time.Millisecond)
+	app.Eventually(2*time.Second, func() (any, bool) {
+		sidebar := app.Find(qa.ID("rex-sidebar")).Nodes()
+		return sidebar, len(sidebar) == 0 || !sidebar[0].Visible
+	})
 	app.Settle()
 	collapsed := app.Shot("rex-collapsed")
 	if visible(app.Find(qa.Text("~Show Activity"))) {
@@ -149,8 +152,17 @@ func TestSidebarStates(t *testing.T) {
 			t.Errorf("the hidden sidebar keeps %s", id)
 		}
 	}
-	if !app.Find(qa.ID("toggle-sidebar")).Exists() {
-		t.Errorf("the hidden sidebar has no toggle")
+	toggles := app.Find(qa.ID("toggle-sidebar")).Nodes()
+	if len(toggles) != 1 {
+		t.Fatalf("the hidden sidebar has %d toggles, want 1", len(toggles))
+	}
+	toggle := toggles[0].Bounds
+	card := app.Find(qa.ID("codex-card")).Node().Bounds
+	tab := app.Find(qa.ID("codex-tab")).Node().Bounds
+	y := toggle[1] + toggle[3]/2
+	if !toggles[0].Visible || toggle[2] <= 0 || toggle[3] <= 0 || toggle[0] < card[0] ||
+		y < tab[1] || y >= tab[1]+tab[3] || toggle[0]+toggle[2] > tab[0] {
+		t.Fatalf("sidebar toggle %v is outside the Codex header before tab %v in card %v", toggle, tab, card)
 	}
 	t.Logf("shots: %s, %s, %s", expanded, mid, collapsed)
 }

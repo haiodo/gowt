@@ -162,7 +162,7 @@ func TestCardBorderHugsEdge(t *testing.T) {
 	defer app.State("rex-origin", "x", place[0], "y", place[1])
 	app.Settle()
 	img := shotPNG(t, app.Shot("rex-cards"))
-	panes := app.Find(qa.ID("pane-card")).Nodes()
+	panes := []qa.Node{app.Find(qa.ID("codex-card")).Node(), app.Find(qa.ID("shell-card")).Node()}
 	for _, n := range panes {
 		t.Logf("pane card %s %v", n.Class, n.Bounds)
 	}

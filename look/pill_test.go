@@ -65,10 +65,3 @@ func TestPillSegState(t *testing.T) {
 		t.Errorf("disabled: state %d, want rest", got)
 	}
 }
-
-func TestRGBOfHex(t *testing.T) {
-	c := rgbOfHex(hexRGB(swt.RGB{Red: 0x1C, Green: 0x1C, Blue: 0x1E}))
-	if *c != (swt.RGB{Red: 0x1C, Green: 0x1C, Blue: 0x1E}) {
-		t.Errorf("rgbOfHex(hexRGB) = %v, want the colour back", *c)
-	}
-}

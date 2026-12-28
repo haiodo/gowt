@@ -2,6 +2,7 @@ package look
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/haiodo/gowt"
 	"github.com/haiodo/gowt/svg"
@@ -98,6 +99,11 @@ func newPillSeg(p *gowt.Panel, it ToolbarItem, index, segs, size int, icons *[]f
 		opts = append(opts, gowt.ID(it.ID))
 	}
 	p.Add(gowt.Canvas(s.paint, opts...))
+	if runtime.GOOS == "linux" {
+		// An explicit transparent color stops SWT painting a solid inherited background over the row.
+		c := s.canvas.Unwrap()
+		c.SetBackgroundWithColor(c.GetDisplay().GetSystemColor(swt.COLOR_TRANSPARENT))
+	}
 	s.fill = swt.NewColorRgb(&swt.RGB{})
 	s.canvas.OnDispose(func() {
 		s.fill.Dispose()
@@ -126,8 +132,7 @@ func newPillSeg(p *gowt.Panel, it ToolbarItem, index, segs, size int, icons *[]f
 		data = fmt.Sprintf(barSVG, shape)
 	}
 	*icons = append(*icons, func(on, _ string) []*swt.Image {
-		// The icon colour is the bar text colour; its luma picks the fill ink, as pillInk would.
-		s.setInk(pillInk(*rgbOfHex(on)))
+		s.setInk(pillInk(*p.Unwrap().GetBackground().GetRGB()))
 		if data == "" {
 			return nil
 		}
@@ -139,14 +144,7 @@ func newPillSeg(p *gowt.Panel, it ToolbarItem, index, segs, size int, icons *[]f
 	return s
 }
 
-// rgbOfHex parses the "#rrggbb" of hexRGB.
-func rgbOfHex(s string) *swt.RGB {
-	var c swt.RGB
-	fmt.Sscanf(s, "#%02x%02x%02x", &c.Red, &c.Green, &c.Blue)
-	return &c
-}
-
-// setInk changes the fill colour and repaints; the bar restyle calls it with the text colour.
+// setInk changes the fill colour and repaints; the bar restyle chooses it from the row background.
 func (s *pillSeg) setInk(c swt.RGB) {
 	if s.fill != nil {
 		s.fill.Dispose()

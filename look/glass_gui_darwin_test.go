@@ -81,3 +81,54 @@ func TestGlassContentClear(t *testing.T) {
 		t.Errorf("StyledText paints alpha %.2f past its text, want 0", textPix)
 	}
 }
+
+func TestPaneKeepsLateChildrenClearAfterGlassOff(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var pane, plain *gowt.Panel
+	var paneLate, plainLate, colored *gowt.Panel
+	var paneAlpha, plainAlpha, coloredAlpha int32
+	var coloredRGB gowt.RGB
+	var err error
+	onMain(func() {
+		err = gowt.Run(func(app *gowt.App) {
+			w := app.Window("pane background")
+			w.SetSize(600, 400)
+			var content *gowt.Panel
+			w.Add(gowt.VBox(gowt.Ref(&content), gowt.Grow(),
+				gowt.VBox(gowt.Ref(&plain), gowt.GrowX())),
+				gowt.VBox(gowt.Ref(&pane), gowt.Grow()))
+			look.SetInspector(w, content, pane, 220)
+			look.SetGlass(plain, true)
+			w.Show()
+			app.After(100*time.Millisecond, func() {
+				look.SetGlass(pane, false)
+				look.SetGlass(plain, false)
+				pane.Add(gowt.HBox(gowt.Ref(&paneLate), gowt.GrowX(), gowt.Label("late")))
+				pane.Add(gowt.HBox(gowt.Ref(&colored), gowt.GrowX(), gowt.Background(gowt.RGB{R: 10, G: 20, B: 30})))
+				plain.Add(gowt.HBox(gowt.Ref(&plainLate), gowt.GrowX(), gowt.Label("late")))
+				app.After(200*time.Millisecond, func() {
+					paneAlpha = paneLate.Unwrap().GetBackground().GetAlpha()
+					plainAlpha = plainLate.Unwrap().GetBackground().GetAlpha()
+					bg := colored.Unwrap().GetBackground()
+					coloredAlpha = bg.GetAlpha()
+					coloredRGB = gowt.RGB{R: uint8(bg.GetRed()), G: uint8(bg.GetGreen()), B: uint8(bg.GetBlue())}
+					w.Close()
+				})
+			})
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if paneAlpha != 0 {
+		t.Errorf("pane late child alpha = %d, want 0", paneAlpha)
+	}
+	if plainAlpha != 255 {
+		t.Errorf("ordinary panel late child alpha = %d, want 255", plainAlpha)
+	}
+	if coloredAlpha != 255 || coloredRGB != (gowt.RGB{R: 10, G: 20, B: 30}) {
+		t.Errorf("explicit background = %+v alpha %d", coloredRGB, coloredAlpha)
+	}
+}

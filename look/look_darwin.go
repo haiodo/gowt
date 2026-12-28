@@ -86,10 +86,13 @@ func setGlass(c *swt.Composite, on bool) {
 	switch {
 	case on:
 		clearTree(c)
-		clearAdded(c)
+		clearAdded(c, glassRoot)
 	case had:
 		clearBackground(c, false)
-		delete(clearRoots, c)
+		clearRoots[c] &^= glassRoot
+		if clearRoots[c] == 0 {
+			delete(clearRoots, c)
+		}
 	}
 }
 
@@ -379,7 +382,7 @@ func sidebarInset() int32 {
 // that runs above its glass is deliberate here.
 func cardTop() int32 { return 0 }
 
-func stylePaneHeader(*swt.Composite, bool) {}
+func stylePaneHeader(*swt.Composite, *swt.Composite) {}
 
 // paneHeaderRows is false: macOS panes use the native toolbar or the full-height opt-ins.
 func paneHeaderRows() bool { return false }
@@ -397,7 +400,7 @@ func setSidebarChrome(s *swt.Shell, sb *swt.Composite, sash *swt.Control) {
 	cocoa.InstallBackdrop(sb.View, cocoa.BackdropGlass, false)
 	cocoa.SetGlassCornerRadius(sb.View, sidebarRadius)
 	clearTree(sb)
-	clearAdded(sb)
+	clearAdded(sb, paneRoot)
 	clearControl(sash)
 	hookPanes(s)
 }
@@ -455,7 +458,7 @@ func setInspectorChrome(s *swt.Shell, ib *swt.Composite, sash *swt.Control) {
 	cocoa.ClipBackdrop(ib.View)
 	cocoa.InstallInspectorTracker(s.View)
 	clearTree(ib)
-	clearAdded(ib)
+	clearAdded(ib, paneRoot)
 	clearControl(sash)
 	hookPanes(s)
 }
@@ -467,7 +470,7 @@ func setBottomChrome(s *swt.Shell, pb *swt.Composite, sash *swt.Control) {
 	cocoa.SetGlassCornerRadius(pb.View, 0)
 	cocoa.ClipBackdrop(pb.View)
 	clearTree(pb)
-	clearAdded(pb)
+	clearAdded(pb, paneRoot)
 	clearControl(sash)
 	hookPanes(s)
 }
@@ -611,16 +614,21 @@ func clearChild(ch *swt.Control, deep bool) {
 
 // clearRoots are the composites of SetGlass, SetSidebar and SetInspector. SWT sends a Skin event for every new widget on
 // the next event-loop turn, before it is drawn; a control created under a root then gets clearChild.
+const (
+	glassRoot = 1 << iota
+	paneRoot
+)
+
 var (
-	clearRoots   = map[*swt.Composite]bool{}
+	clearRoots   = map[*swt.Composite]uint8{}
 	skinDisplays = map[*swt.Display]bool{}
 )
 
-func clearAdded(c *swt.Composite) {
-	if !clearRoots[c] {
-		clearRoots[c] = true
+func clearAdded(c *swt.Composite, reason uint8) {
+	if clearRoots[c] == 0 {
 		c.AddDisposeListener(clearRoot{c})
 	}
+	clearRoots[c] |= reason
 	d := c.GetDisplay()
 	if !skinDisplays[d] {
 		skinDisplays[d] = true
@@ -643,7 +651,7 @@ func (clearRoot) HandleEvent(e *swt.Event) {
 		cocoa.KeepPanelBackdropBelow(p.View)
 	}
 	for p := ch.GetParent(); p != nil; p = p.GetParent() {
-		if clearRoots[p] {
+		if clearRoots[p] != 0 {
 			clearChild(ch, false)
 			return
 		}

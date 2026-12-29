@@ -58,8 +58,8 @@ func installNativeToolbarTint(h *toolbarHeaders) {
 			e.Gc.SetBackground(bottom)
 			e.Gc.FillGradientRectangle(0, height/2-offset, width, height-height/2, true)
 		})
-		c.AddPaintListener(listener)
-		h.content.tint = append(h.content.tint, headerPaint{c, listener})
+		c.AddPaintListener(&listener)
+		h.content.tint = append(h.content.tint, headerPaint{c, &listener})
 	}
 	row.AddListener(swt.Dispose, h.content)
 }

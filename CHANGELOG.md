@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.18.1 (2026-12-30)
+
+- Fixed: replacing toolbar headers or closing a macOS window with a tinted header no longer panics.
+
 ## v0.17.0 (2026-12-21)
 
 - New: `examples/login` shows sign-in and registration with left-aligned, stacked and floating field labels.

@@ -490,3 +490,57 @@ func sameFrames(a, b map[string][4]int) bool {
 	}
 	return true
 }
+
+func TestNativeToolbarHeaderTintLifecycle(t *testing.T) {
+	if os.Getenv("GOWT_GUI_TEST") == "" {
+		t.Skip("set GOWT_GUI_TEST=1")
+	}
+	var err error
+	onMain(func() {
+		err = gowt.Run(func(app *gowt.App) {
+			w := app.Window("Toolbar tint lifecycle")
+			var content, middle, header *gowt.Panel
+			var card *gowt.SectionView
+			w.Add(gowt.VBox(gowt.Grow(), gowt.Ref(&content), gowt.Section(gowt.Grow(), gowt.Ref(&card),
+				gowt.VBox(gowt.Grow(), gowt.Ref(&middle),
+					gowt.HBox(gowt.GrowX(), gowt.Ref(&header), gowt.Label("Document"))))))
+			look.SetGlassTint(header, gowt.RGBA{R: 116, G: 133, B: 153, A: 51})
+			layers := []*swt.Composite{header.Unwrap(), middle.Unwrap(), card.Unwrap()}
+			baseline := make([]int, len(layers))
+			for i, layer := range layers {
+				baseline[i] = len(layer.GetListeners(swt.Paint))
+			}
+			headers := look.ToolbarHeaders{Content: header, ContentCard: card}
+			look.SetToolbarHeaders(w, headers)
+			look.SetToolbar(w, look.ToolbarItem{Title: "Action", Symbol: "plus"})
+			w.SetSize(600, 400)
+			w.Show()
+			app.After(300*time.Millisecond, func() {
+				check := func(extra int) {
+					for i, layer := range layers {
+						if got := len(layer.GetListeners(swt.Paint)); got != baseline[i]+extra {
+							t.Errorf("layer %d: %d paint listeners, want %d", i, got, baseline[i]+extra)
+						}
+					}
+				}
+				check(1)
+				look.SetToolbarHeaders(w, headers)
+				check(1)
+				before := header.Unwrap().GetSize().X
+				w.SetSize(700, 500)
+				if after := header.Unwrap().GetSize().X; after <= before {
+					t.Errorf("header width after resize = %d, before = %d", after, before)
+				}
+				check(1)
+				look.SetToolbarHeaders(w, look.ToolbarHeaders{})
+				check(0)
+				look.SetToolbarHeaders(w, headers)
+				check(1)
+				w.Close()
+			})
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

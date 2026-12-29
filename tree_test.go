@@ -64,9 +64,26 @@ func TestRefType(t *testing.T) {
 
 func TestBesideBeforeSibling(t *testing.T) {
 	var first *ButtonView
-	_, err := FormCell{Left: Beside(&first, 4)}.data()
-	if !errors.Is(err, errNoSibling) {
+	if _, err := (FormCell{Left: Beside(&first, 4)}).data(); !errors.Is(err, errNoSibling) {
 		t.Errorf("Beside an unset Ref: %v", err)
+	}
+	if _, err := (FormCell{Top: Same(&first, 3)}).data(); !errors.Is(err, errNoSibling) {
+		t.Errorf("Same with an unset Ref: %v", err)
+	}
+}
+
+func TestFormSiblingAttachments(t *testing.T) {
+	control := &swt.Control{}
+	sibling := struct{ Widget }{&ButtonView{base: base{ctl: control}}}
+	data, err := (FormCell{Left: Beside(&sibling, 4), Top: Same(&sibling, 3)}).data()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := data.Left; a == nil || a.Control != control || a.Offset != 4 || a.Alignment != swt.DEFAULT {
+		t.Errorf("Beside attachment = %+v", a)
+	}
+	if a := data.Top; a == nil || a.Control != control || a.Offset != 3 || a.Alignment != swt.TOP {
+		t.Errorf("Same attachment = %+v", a)
 	}
 }
 

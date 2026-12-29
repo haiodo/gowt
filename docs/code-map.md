@@ -50,7 +50,7 @@ Facade layout descriptions and the SWT layout classes behind them.
 
 | Feature | Primary | Platform | Tests | Example / docs |
 |---|---|---|---|---|
-| Facade containers and placement engine (VBox, HBox, Grid, Flow, Form, Fill, Pages, Split, Tabs) | `layout.go` | - | `layout_test.go`, `examples/login/gui_test.go` | `examples/layouts`, `examples/login`; [windows-layouts.md](windows-layouts.md) |
+| Facade containers and placement engine (VBox, HBox, Grid, Flow, Form, Fill, Pages, Split, Tabs) | `layout.go` | - | `layout_test.go`, `tree_test.go` (form sibling attachments), `examples/login/gui_test.go` | `examples/layouts`, `examples/login`; [windows-layouts.md](windows-layouts.md) |
 | Grid columns sizing, fit | `fitcolumns.go` | - | `fitcolumns_test.go` | [windows-layouts.md](windows-layouts.md) |
 | SWT layout classes | `swt/layout_*.go` (shared, no per-platform split) | - | `swt/layout_test.go`, `tests/swttests/junit_test_org_eclipse_swt_layout_*.go` | [swt-direct.md](swt-direct.md) |
 | JFace layout factories | `jface/layout_*.go` | one source for every OS | `tests/jfacetests/layout_*test.go` | `examples/jface`, [jface.md](jface.md) |

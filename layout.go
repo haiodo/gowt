@@ -3,6 +3,7 @@ package gowt
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -263,23 +264,19 @@ func (e Edge) attachment(side int32) (*swt.FormAttachment, error) {
 		return swt.NewFormAttachmentNumeratorOffset(int32(e.pct), int32(e.offset)), nil
 	}
 	to := e.to()
-	if isNil(to) {
+	value := reflect.ValueOf(to)
+	// An unset Ref can yield a typed nil pointer inside a non-nil Widget.
+	if to == nil || (value.Kind() == reflect.Pointer && value.IsNil()) {
+		return nil, errNoSibling
+	}
+	control := to.control()
+	if control == nil {
 		return nil, errNoSibling
 	}
 	if e.kind == edgeBeside {
-		return swt.NewFormAttachmentControlOffset(to.control(), int32(e.offset)), nil
+		return swt.NewFormAttachmentControlOffset(control, int32(e.offset)), nil
 	}
-	return swt.NewFormAttachmentControlOffsetAlignment(to.control(), int32(e.offset), side), nil
-}
-
-// isNil reports a nil Widget, also a typed nil pointer read from a Ref variable not filled yet.
-func isNil(w Widget) (yes bool) {
-	defer func() {
-		if recover() != nil {
-			yes = true
-		}
-	}()
-	return w == nil || w.control() == nil
+	return swt.NewFormAttachmentControlOffsetAlignment(control, int32(e.offset), side), nil
 }
 
 // FormCell places one child of a Form. Width and Height are hints in points, zero is natural size.
